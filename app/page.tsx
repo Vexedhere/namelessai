@@ -1093,7 +1093,7 @@ export default function ChatPage() {
         </header>
 
         {godmode && (
-          <div className="agent-run-strip">
+          <div className="agent-run-strip" aria-busy={!!agentRunStatus}>
             <span className="agent-run-pulse" /><b>AGENT WORKSPACE</b>
             {agentRunStatus ? (
               <>
