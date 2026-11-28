@@ -83,9 +83,21 @@ function friendlyUpstreamError(status: number, raw: string): string {
 export async function POST(req: NextRequest) {
   const authUser = await getServerUser(req);
 
+  // Bound request parsing before JSON decoding. This protects the public endpoint
+  // from oversized payloads while leaving room for ordinary multi-file extracted text.
+  const maxRequestBytes = 1_500_000;
+  const declaredLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > maxRequestBytes) {
+    return jsonError('Request is too large. Reduce the attached file context and try again.', 413);
+  }
+
   let body: unknown;
   try {
-    body = await req.json();
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > maxRequestBytes) {
+      return jsonError('Request is too large. Reduce the attached file context and try again.', 413);
+    }
+    body = JSON.parse(rawBody);
   } catch {
     return jsonError('Invalid JSON body.', 400);
   }
