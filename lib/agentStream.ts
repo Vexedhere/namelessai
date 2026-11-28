@@ -44,6 +44,7 @@ export async function streamChat(p: {
   model: string;
   userName?: string;
   aiName?: string;
+  customInstructions?: string;
   persona?: string;
   tools: boolean;
   godmode?: boolean;
@@ -68,7 +69,11 @@ export async function streamChat(p: {
       voiceLang: p.voiceLang,
       visitorSessionId: p.visitorSessionId,
       clientTime: { iso: localTimeString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      messages: p.messages,
+      messages: p.customInstructions?.trim()
+        ? p.messages.map((message) => message.role === 'user'
+            ? { ...message, content: `[Personal instructions for this conversation: ${p.customInstructions.trim().slice(0, 4000)}]\\n\\n${message.content}` }
+            : message)
+        : p.messages,
     }),
     signal: p.signal,
   });
