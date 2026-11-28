@@ -51,6 +51,16 @@ export function Sidebar({
   const sorted = [...chats]
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)));
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const yesterdayStart = todayStart.getTime() - 24 * 60 * 60 * 1000;
+  const weekStart = todayStart.getTime() - 6 * 24 * 60 * 60 * 1000;
+  const grouped = new Map<string, Chat[]>([['Today', []], ['Yesterday', []], ['Previous 7 days', []], ['Older', []]]);
+  for (const chat of sorted) {
+    const bucket = chat.updatedAt >= todayStart.getTime() ? 'Today' : chat.updatedAt >= yesterdayStart ? 'Yesterday' : chat.updatedAt >= weekStart ? 'Previous 7 days' : 'Older';
+    grouped.get(bucket)?.push(chat);
+  }
+  const sections = [...grouped.entries()].filter(([, items]) => items.length > 0);
   const syncLabel = { off: '', syncing: 'Syncing…', synced: 'Saved to your account', error: 'Sync failed' }[sync];
 
   return (
@@ -145,34 +155,27 @@ export function Sidebar({
           {sorted.length === 0 && (
             <p className="px-2 text-sm text-zinc-600">{q ? 'No chats match your search.' : profile ? 'Your conversations will appear here.' : 'Sign in to save your chats. As a guest, they disappear when you close this page.'}</p>
           )}
-          <ul className="space-y-0.5">
-            {sorted.map((c) => {
-              const active = c.id === activeId;
-              return (
-                <li key={c.id} className="group relative">
-                  <button
-                    onClick={() => {
-                      onSelect(c.id);
-                      onClose();
-                    }}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 pr-9 text-left text-sm transition ${
-                      active ? 'bg-white/[0.09] text-white' : 'text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100'
-                    }`}
-                  >
-                    <ModelOrb model={getModel(c.model)} size={10} />
-                    <span className="truncate">{c.title}</span>
-                  </button>
-                  <button
-                    onClick={() => onDelete(c.id)}
-                    aria-label={`Delete chat ${c.title}`}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-zinc-500 opacity-0 transition hover:bg-white/10 hover:text-red-300 focus:opacity-100 group-hover:opacity-100"
-                  >
-                    <TrashIcon width={15} height={15} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {sections.map(([label, items]) => (
+            <section key={label} className="mb-3">
+              <h3 className="px-2 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-[0.13em] text-zinc-600">{label}</h3>
+              <ul className="space-y-0.5">
+                {items.map((c) => {
+                  const active = c.id === activeId;
+                  return (
+                    <li key={c.id} className="group relative">
+                      <button onClick={() => { onSelect(c.id); onClose(); }} className={active ? "flex w-full items-center gap-2.5 rounded-xl bg-white/[0.09] px-2.5 py-2 pr-9 text-left text-sm text-white" : "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 pr-9 text-left text-sm text-zinc-400 transition hover:bg-white/[0.05] hover:text-zinc-100"}>
+                        <ModelOrb model={getModel(c.model)} size={10} />
+                        <span className="truncate">{c.title}</span>
+                      </button>
+                      <button onClick={() => onDelete(c.id)} aria-label={`Delete chat ${c.title}`} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-zinc-500 opacity-0 transition hover:bg-white/10 hover:text-red-300 focus:opacity-100 group-hover:opacity-100">
+                        <TrashIcon width={15} height={15} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
         </nav>
 
         <div className="relative border-t border-white/[0.08] p-3">

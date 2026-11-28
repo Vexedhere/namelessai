@@ -72,6 +72,7 @@ export default function ChatPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [model, setModel] = useState(DEFAULT_MODEL_ID);
   const [loading, setLoading] = useState(false);
+  const [agentRunStatus, setAgentRunStatus] = useState<{ step: number; max: number; phase: string; toolsDone: number; toolsTotal: number } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
@@ -606,7 +607,9 @@ export default function ChatPage() {
         const token = session?.data.session?.access_token;
 
         const stepBudget = godmodeRef.current ? 20 : MAX_STEPS;
+        setAgentRunStatus(godmodeRef.current ? { step: 1, max: stepBudget, phase: 'Planning', toolsDone: 0, toolsTotal: 0 } : null);
         for (let step = 0; step < stepBudget; step++) {
+          if (godmodeRef.current) setAgentRunStatus({ step: step + 1, max: stepBudget, phase: 'Planning next step', toolsDone: 0, toolsTotal: 0 });
           const assistant: Message = { id: uid(), role: 'assistant', content: '', model: modelId };
           cur = assistant;
           curText = '';
@@ -659,6 +662,8 @@ export default function ChatPage() {
           // ---- the model asked for tools: run them one by one ----
           liveCalls = res.calls.map((c) => ({ id: c.id, name: c.name, args: c.arguments, status: 'running' as const }));
           patchMessage(chatId, assistant.id, { content: res.text, toolCalls: liveCalls });
+          let toolsDone = 0;
+          if (godmodeRef.current) setAgentRunStatus({ step: step + 1, max: stepBudget, phase: 'Executing tools', toolsDone, toolsTotal: liveCalls.length });
 
           for (const call of liveCalls.map((c) => c.id)) {
             const t = liveCalls.find((c) => c.id === call)!;
@@ -673,8 +678,11 @@ export default function ChatPage() {
             const out = await runTool(t.name, t.args, ctx);
             liveCalls = liveCalls.map((c) => (c.id === t.id ? { ...c, status: out.status, result: out.result } : c));
             patchToolCalls(chatId, assistant.id, liveCalls);
+            toolsDone += 1;
+            if (godmodeRef.current) setAgentRunStatus({ step: step + 1, max: stepBudget, phase: 'Executing tools', toolsDone, toolsTotal: liveCalls.length });
             if (ctrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
           }
+          if (godmodeRef.current) setAgentRunStatus({ step: step + 1, max: stepBudget, phase: 'Verifying results', toolsDone, toolsTotal: liveCalls.length });
           convo = [...convo, { ...assistant, content: res.text, toolCalls: liveCalls }];
         }
         if (!finished && cur) patchMessage(chatId, cur.id, { error: 'Stopped after too many steps in a row. Try a simpler request.' });
@@ -698,6 +706,7 @@ export default function ChatPage() {
         }
       } finally {
         setLoading(false);
+        setAgentRunStatus(null);
         abortRef.current = null;
         voiceRef.current.setBusy(false);
       }
@@ -1084,8 +1093,14 @@ export default function ChatPage() {
         </header>
 
         {godmode && (
-          <div className="agent-run-strip">
-            <span className="agent-run-pulse" /><b>AGENT WORKSPACE</b><span>Tools enabled</span><span>Up to 20 execution steps</span>
+          <div className="agent-run-strip" aria-busy={!!agentRunStatus}>
+            <span className="agent-run-pulse" /><b>AGENT WORKSPACE</b>
+            {agentRunStatus ? (
+              <>
+                <span className="agent-run-live" aria-live="polite">{agentRunStatus.phase} · Step {agentRunStatus.step}/{agentRunStatus.max}</span>
+                {agentRunStatus.toolsTotal > 0 && <span>{agentRunStatus.toolsDone}/{agentRunStatus.toolsTotal} tools complete</span>}
+              </>
+            ) : <span>Ready · Up to 20 execution steps</span>}
             <button onClick={() => { setGodmode(false); setAgent(false); }}>Return to AI</button>
           </div>
         )}
