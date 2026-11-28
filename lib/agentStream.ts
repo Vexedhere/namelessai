@@ -71,7 +71,7 @@ export async function streamChat(p: {
       clientTime: { iso: localTimeString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
       messages: p.customInstructions?.trim()
         ? p.messages.map((message) => message.role === 'user'
-            ? { ...message, content: `[Personal instructions for this conversation: ${p.customInstructions.trim().slice(0, 4000)}]\\n\\n${message.content}` }
+            ? { ...message, content: `[Personal instructions for this conversation: ${p.customInstructions.trim().slice(0, 4000)}]\n\n${message.content}` }
             : message)
         : p.messages,
     }),
