@@ -1042,6 +1042,9 @@ export default function ChatPage() {
         sync={sync}
         onSignIn={() => setAuthOpen(true)}
         onSignOut={signOut}
+        aiName={aiName || 'Namless'}
+        modelPool={modelPool}
+        onCustomize={() => setStableCustomizeOpen(true)}
       />
       {updatesOpen && <div className="fixed inset-0 z-[90] flex justify-end bg-black/60 backdrop-blur-sm" onMouseDown={(e) => {if(e.target===e.currentTarget)setUpdatesOpen(false);}}>
         <section role="dialog" aria-modal="true" aria-label="Nameless Labs updates" className="h-full w-full max-w-md overflow-y-auto border-l border-white/10 bg-[#101310] p-6 shadow-2xl">
