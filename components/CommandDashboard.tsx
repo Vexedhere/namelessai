@@ -1,120 +1,73 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+
+import { useMemo } from 'react';
 import type { Chat } from '@/lib/types';
-type Props = { chats: Chat[]; modelName: string; signedIn: boolean; userName?: string; onLaunch: (prompt: string) => void; onAgent: () => void; onTools: () => void; onDevices: () => void; onVoice?: () => void; onSelectChat: (id: string) => void; };
-const leads = [
-  "What's on your mind?",
-  "What are we making today?",
-  "Your next idea starts here.",
-  "What would you like to figure out?",
-  "Ready when you are.",
-  "Let's make something useful.",
-  "What's your next move?",
-  "Need a second brain?",
-  "Where should we start?",
-  "Bring me a challenge.",
-  "Got something on your mind?",
-  "What can I help you untangle?",
-  "Let's turn that thought into a plan.",
-  "What are you curious about today?",
-  "A fresh page. A fresh idea.",
-  "What should we explore?",
-  "Let's get the hard part moving.",
-  "What are you working towards?",
-  "Tell me what you're imagining.",
-  "What's the big picture?",
-  "Need clarity on something?",
-  "Let's build your next breakthrough.",
-  "What would make today easier?",
-  "What problem are we solving?",
-  "Start anywhere. I'll keep up.",
-  "What do you want to get done?",
-  "Let's connect the dots.",
-  "What's worth your attention today?",
-  "Have an idea worth testing?",
-  "Let's give that idea shape.",
-  "What should we make progress on?",
-  "What's the question behind the question?",
-  "Want to think out loud?",
-  "Let's find a smarter way.",
-  "What are you planning next?",
-  "What's one thing we can improve?",
-  "Let's make the complex simple.",
-  "What do you want to understand?",
-  "What's on your project list?",
-  "Ready to explore a new angle?",
-  "Let's turn curiosity into momentum.",
-  "What needs your focus right now?",
-  "What are you trying to solve?",
-  "Your workspace is ready.",
-  "Let's map out the next step.",
-  "What would you like to create?",
-  "Got a task I can take off your plate?",
-  "Let's make your next move count.",
-  "What's the idea you keep coming back to?",
-  "Where can we create momentum?",
-  "Want to research something deeply?",
-  "Let's work through it together.",
-  "What are you trying to make possible?",
-  "What's the next thing to ship?",
-  "Let's sketch out a direction.",
-  "What would you like to improve?",
-  "Have a question you've been sitting on?",
-  "Let's make room for a better idea.",
-  "What's the outcome you're after?",
-  "Let's start with the interesting part.",
-  "Need a plan, a draft, or a breakthrough?",
-  "What's the smartest next step?",
-  "Let's turn notes into action.",
-  "What should we investigate?",
-  "What are you building lately?",
-  "Let's get from idea to execution.",
-  "What would you like to explore first?",
-  "Need help seeing the whole picture?",
-  "Let's make progress, not noise.",
-  "What do you want to get off your mind?",
-  "Have something you want to understand better?",
-  "Let's pressure-test an idea.",
-  "What are we figuring out today?",
-  "Your next chapter starts with a question.",
-  "What could be simpler?",
-  "Let's make the next step obvious.",
-  "What's something new you want to learn?",
-  "Want to turn a rough thought into something real?",
-  "What deserves a closer look?",
-  "Let's get your thoughts in order.",
-  "What's the mission today?",
-  "What are you aiming to accomplish?",
-  "Let's find the signal in the noise.",
-  "What's one thing you'd love to finish?",
-  "Want to explore a possibility?",
-  "Let's make a little progress.",
-  "What would you like a hand with?",
-  "What are you curious enough to chase?",
-  "Let's bring some structure to that idea.",
-  "What's the first thing on your mind?",
-  "Ready to make something happen?",
-  "What should we tackle first?",
-  "Let's turn a question into a direction.",
-  "What are you thinking about lately?",
-  "Need help connecting an idea to a plan?",
-  "Let's start with what matters.",
-  "What's the next interesting problem?",
-  "Your ideas have room to grow here.",
-  "What would you like to work on together?",
-  "Take a breath. Where do we begin?"
-];
-function dayPart(date: Date) { const h=date.getHours(); if(h<5)return 'Late night'; if(h<12)return 'Morning'; if(h<17)return 'Afternoon'; if(h<21)return 'Evening'; return 'Tonight'; }
-export function CommandDashboard({chats,modelName,signedIn,userName,onLaunch,onAgent,onTools,onDevices,onVoice,onSelectChat}:Props) {
- const [now,setNow]=useState(()=>new Date()); const [leadIndex,setLeadIndex]=useState(()=>Math.floor(Math.random()*leads.length));
- const firstName=userName?.trim().split(/\s+/)[0]; const recent=useMemo(()=>[...chats].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,3),[chats]);
- useEffect(()=>{const clock=window.setInterval(()=>setNow(new Date()),60000);const rotate=window.setInterval(()=>setLeadIndex(i=>(i+1+Math.floor(Math.random()*11))%leads.length),9000);return()=>{window.clearInterval(clock);window.clearInterval(rotate)}},[]);
- const quick=[{label:'Code & Debug',hint:'Build, fix, or review code',prompt:'Help me code and debug this. Ask for relevant code or errors if needed.'},{label:'Generate Image',hint:'Create a visual from an idea',prompt:'Generate an image for this idea: '},{label:'Deep Research',hint:'Explore sources and evidence',prompt:'Research this topic deeply, compare reliable sources, and cite evidence: '},{label:'Brainstorm',hint:'Explore bold directions',prompt:'Let’s brainstorm creative directions for: '}];
- return <main className="command-dashboard personal-home">
-  <div className="personal-home-top"><div className="personal-home-status"><span className="personal-home-live"/> YOUR SPACE · {signedIn?'SYNCED':'GUEST MODE'}</div><div className="personal-home-model">{modelName}</div></div>
-  <section className="personal-hero"><div className="personal-hero-orbit" aria-hidden="true"><span/><span/><span/></div><div className="personal-hero-copy"><div className="personal-hero-eyebrow">{dayPart(now)}{firstName?', '+firstName:''}</div><h1 key={leadIndex} className="personal-hero-lead">{leads[leadIndex]}</h1><p className="personal-hero-subtitle">Your space to think clearly, explore freely, and make things happen with <strong>{modelName}</strong>.</p></div><div className="personal-quick-prompts">{quick.map(x=><button key={x.label} onClick={()=>onLaunch(x.prompt)}><span className="personal-quick-copy"><b>{x.label}</b><small>{x.hint}</small></span><i>↗</i></button>)}</div></section>
-  <section className="personal-work-row"><button className="personal-work-card personal-work-agent" onClick={onAgent}><span className="personal-work-icon">⌘</span><span><b>Agent workspace</b><small>Plan, use tools, and work through a mission</small></span><i>↗</i></button><button className="personal-work-card" onClick={onTools}><span className="personal-work-icon">✳</span><span><b>Explore capabilities</b><small>Discover the tools available to you</small></span><i>↗</i></button><button className="personal-work-card" onClick={onDevices}><span className="personal-work-icon">⌑</span><span><b>Connected devices</b><small>Use supported device actions</small></span><i>↗</i></button></section>
-  {recent.length>0&&<section className="personal-recent"><div className="personal-recent-heading"><div><span>KEEP THE MOMENTUM</span><h2>Pick up where you left off</h2></div><span className="personal-recent-count">{String(chats.length).padStart(2,'0')} CHATS</span></div><div className="personal-recent-list">{recent.map(chat=><button key={chat.id} onClick={()=>onSelectChat(chat.id)}><span className="personal-recent-dot"/><span>{chat.title||'Untitled conversation'}</span><i>↗</i></button>)}</div></section>}
-  <div className="personal-home-footer"><span>NAMELESS LABS</span><span>{onVoice?'VOICE IS READY WHEN YOU ARE':'A BETTER WAY TO THINK AND CREATE'}</span></div>
- </main>;
+
+type Props = {
+  chats: Chat[];
+  modelName: string;
+  signedIn: boolean;
+  userName?: string;
+  onLaunch: (prompt: string) => void;
+  onAgent: () => void;
+  onTools: () => void;
+  onDevices: () => void;
+  onVoice?: () => void;
+  onSelectChat: (id: string) => void;
+};
+
+export function CommandDashboard({ chats, modelName, signedIn, userName, onLaunch, onAgent, onTools, onDevices, onVoice, onSelectChat }: Props) {
+  const firstName = userName?.trim().split(/\s+/)[0];
+  const recent = useMemo(() => [...chats].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3), [chats]);
+  const quick = [
+    { label: 'Code & debug', hint: 'Build, fix, or review software', prompt: 'Help me code and debug this. Ask for relevant code or errors if needed.' },
+    { label: 'Research', hint: 'Compare sources and evidence', prompt: 'Research this topic thoroughly, compare reliable sources, and cite evidence: ' },
+    { label: 'Work with files', hint: 'Analyse documents and data', prompt: 'Analyse the files I attach. Extract key information, compare data, and explain your findings.' },
+    { label: 'Brainstorm', hint: 'Explore and shape an idea', prompt: 'Help me brainstorm practical and creative directions for: ' },
+  ];
+
+  return (
+    <main className="command-dashboard personal-home">
+      <div className="personal-home-top">
+        <div className="personal-home-status"><span className="personal-home-live" /> {signedIn ? 'ACCOUNT SYNC ON' : 'GUEST SESSION'}</div>
+        <div className="personal-home-model">CURRENT MODEL · {modelName}</div>
+      </div>
+
+      <section className="personal-hero">
+        <div className="personal-hero-orbit" aria-hidden="true"><span /><span /><span /></div>
+        <div className="personal-hero-copy">
+          <div className="personal-hero-eyebrow">{firstName ? `Welcome back, ${firstName}` : 'NAMELESSAI · BY NAMELESS LABS'}</div>
+          <h1 className="personal-hero-lead">Think it through.<br /><em>Then make it real.</em></h1>
+          <p className="personal-hero-subtitle">An AI workspace for answers, research, coding, files, and multi-step tasks. Start with a prompt or choose a workflow.</p>
+        </div>
+        <div className="personal-quick-prompts">
+          {quick.map(item => <button key={item.label} onClick={() => onLaunch(item.prompt)}>
+            <span className="personal-quick-copy"><b>{item.label}</b><small>{item.hint}</small></span><i>↗</i>
+          </button>)}
+        </div>
+      </section>
+
+      <section className="personal-work-row" aria-label="Workspace modes and tools">
+        <button className="personal-work-card personal-work-agent" onClick={onAgent}>
+          <span className="personal-work-icon">⌘</span><span><b>Agent workspace</b><small>Plan a mission, use enabled tools, verify outcomes</small></span><i>↗</i>
+        </button>
+        <button className="personal-work-card" onClick={onTools}>
+          <span className="personal-work-icon">✳</span><span><b>Tool directory</b><small>Search research, productivity, file, and device tools</small></span><i>↗</i>
+        </button>
+      </section>
+
+      <div className="personal-home-meta">
+        <span>Model access and usage depend on your account tier.</span>
+        <button type="button" onClick={onDevices}>Manage connected devices ↗</button>
+        {onVoice && <button type="button" onClick={onVoice}>Start voice mode ↗</button>}
+      </div>
+
+      {recent.length > 0 && <section className="personal-recent">
+        <div className="personal-recent-heading"><div><span>YOUR WORK</span><h2>Continue a conversation</h2></div><span className="personal-recent-count">{String(chats.length).padStart(2, '0')} CHATS</span></div>
+        <div className="personal-recent-list">{recent.map(chat => <button key={chat.id} onClick={() => onSelectChat(chat.id)}><span className="personal-recent-dot" /><span>{chat.title || 'Untitled conversation'}</span><i>↗</i></button>)}</div>
+      </section>}
+
+      <div className="personal-home-footer"><span>NAMELESSAI</span><span>BUILT BY NAMELESS LABS</span></div>
+    </main>
+  );
 }
