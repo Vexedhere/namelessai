@@ -607,3 +607,9 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
   html { scroll-behavior: auto; }
   .personal-quick-prompts button, .personal-work-card, .agent-mission-card { transition: none; }
 }
+
+.agent-run-live {
+  color: rgb(var(--brand-300));
+  font-variant-numeric: tabular-nums;
+}
+.agent-run-strip[aria-busy="true"] { border-color: rgb(var(--brand-300) / .24); }
