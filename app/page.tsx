@@ -516,7 +516,7 @@ export default function ChatPage() {
     };
   }, [authReady, userId]);
 
-  useEffect(() => { document.title = (aiName || 'Nameless AI') + ' · Nameless Labs'; }, [aiName]);
+  useEffect(() => { document.title = (aiName || 'Namless') + ' · Nameless Labs'; }, [aiName]);
 
   // save settings to the account whenever they change
   useEffect(() => {
@@ -1254,7 +1254,7 @@ export default function ChatPage() {
         </aside>}
         <Composer
           loading={loading || uploading}
-          placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? current.name}…`}
+          placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? 'Namless'}…`}
           onSend={send}
           onStop={stop}
           onVoice={voice.supported ? () => (voice.active ? voice.stop() : startVoice()) : undefined}
