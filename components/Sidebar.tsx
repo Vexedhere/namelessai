@@ -239,7 +239,7 @@ export function Sidebar({
                 <Avatar size={38} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-white">Guest</span>
-                  <span className="block truncate text-xs text-zinc-500">Not signed in · chats aren’t saved</span>
+                  <span className="block truncate text-xs text-zinc-500">Not signed in · saved in this browser</span>
                 </span>
               </div>
               <button
