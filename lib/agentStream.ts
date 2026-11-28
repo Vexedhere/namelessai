@@ -55,6 +55,7 @@ export async function streamChat(p: {
   signal: AbortSignal;
   onText: (accumulated: string) => void;
 }): Promise<{ text: string; calls: ToolCallRequest[]; error?: string }> {
+  const customInstructions = p.customInstructions?.trim().slice(0, 4000) || '';
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(p.token ? { Authorization: `Bearer ${p.token}` } : {}) },
@@ -69,9 +70,9 @@ export async function streamChat(p: {
       voiceLang: p.voiceLang,
       visitorSessionId: p.visitorSessionId,
       clientTime: { iso: localTimeString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
-      messages: p.customInstructions?.trim()
+      messages: customInstructions
         ? p.messages.map((message) => message.role === 'user'
-            ? { ...message, content: `[Personal instructions for this conversation: ${p.customInstructions.trim().slice(0, 4000)}]\n\n${message.content}` }
+            ? { ...message, content: `[Personal instructions for this conversation: ${customInstructions}]\n\n${message.content}` }
             : message)
         : p.messages,
     }),
