@@ -486,7 +486,7 @@ html,body{transition:background-color .35s ease,color .35s ease}
 
 
 /* ───────────────── V5.2 Stable visual system ───────────────── */
-.nl-app-shell{background:#09090b!important;color:#f4f4f5!important;isolation:isolate}
+.nl-app-shell{background:rgb(var(--bg))!important;color:#f4f4f5!important;isolation:isolate}
 .nl-app-shell .workspace-atmosphere{opacity:.14!important}
 .nl-app-shell .workspace-grid,.nl-app-shell .workspace-grain{display:none!important}
 .nl-app-shell aside[class*="fixed"],.nl-app-shell aside[class*="static"]{background:rgba(12,12,15,.96)!important;border-color:rgba(255,255,255,.075)!important;backdrop-filter:blur(24px)}
@@ -506,7 +506,7 @@ html,body{transition:background-color .35s ease,color .35s ease}
 .stable-header-model>div>button{border:1px solid rgba(255,255,255,.08)!important;background:rgba(255,255,255,.035)!important;border-radius:11px!important;padding:7px 10px!important}
 .stable-customize-trigger{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid rgba(167,139,250,.22);border-radius:10px;background:rgba(139,92,246,.08);color:#ddd6fe;font-size:11px;font-weight:600;transition:background .2s,border-color .2s}
 .stable-customize-trigger:hover{background:rgba(139,92,246,.15);border-color:rgba(167,139,250,.38)}
-.nl-app-shell .workspace-main{background:#09090b!important}
+.nl-app-shell .workspace-main{background:rgb(var(--bg))!important}
 .nl-app-shell .scroll-thin{scrollbar-color:rgba(255,255,255,.13) transparent}
 .nl-app-shell .workspace-composer{max-width:920px!important;padding-bottom:18px!important}
 .nl-app-shell .workspace-composer-box{border:1px solid rgba(255,255,255,.11)!important;border-radius:22px!important;background:rgba(20,20,24,.82)!important;box-shadow:0 16px 55px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035)!important;backdrop-filter:blur(24px)!important;padding:10px 12px 10px 17px!important}
