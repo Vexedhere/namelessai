@@ -37,7 +37,7 @@ import { useAuth } from '@/lib/useAuth';
 import { useVoiceMode } from '@/lib/useVoiceMode';
 import { defaultVoiceLang, findVoiceLang, parseYesNo } from '@/lib/voice';
 
-const AI_NAME_KEY = 'nameless-labs-ai:ai-name'; // sessionStorage only (guests): gone when the tab closes
+const AI_NAME_KEY = 'nameless-labs-ai:ai-name';
 const MAX_CHATS = 50;
 const MAX_STEPS = 10; // Godmode gets a larger, bounded tool-execution budget
 
@@ -76,6 +76,11 @@ export default function ChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [stableCustomizeOpen, setStableCustomizeOpen] = useState(false);
+  const [customInstructions, setCustomInstructions] = useState('');
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewTab, setPreviewTab] = useState<'preview' | 'source'>('preview');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [preferences, setPreferences] = useState({
     density: 'comfortable' as 'comfortable' | 'compact',
     textSize: 'normal' as 'small' | 'normal' | 'large',
@@ -367,6 +372,22 @@ export default function ChatPage() {
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
   const messages = active?.messages ?? [];
+  useEffect(() => {
+    if (!hydrated || userId) return;
+    try { localStorage.setItem('nameless-v52:guest-chats', JSON.stringify(chats.slice(0, MAX_CHATS))); } catch { /* storage may be unavailable */ }
+  }, [chats, hydrated, userId]);
+  useEffect(() => {
+    try { localStorage.setItem('nameless-v52:custom-instructions', customInstructions.slice(0, 4000)); } catch { /* storage may be unavailable */ }
+  }, [customInstructions]);
+  useEffect(() => {
+    const latest = [...messages].reverse().find((message) => message.role === 'assistant')?.content || '';
+    const match = latest.match(/```html\s*([\s\S]*?)```/i);
+    if (match?.[1]?.trim()) {
+      setPreviewHtml(match[1].trim());
+      setPreviewTab('preview');
+      setPreviewOpen(true);
+    }
+  }, [messages]);
   const longVoiceTranscript = voice.active && messages.length > 12;
 
   useEffect(() => {
@@ -425,15 +446,25 @@ export default function ChatPage() {
       setSync('off');
       let n: string | null = null;
       try {
-        n = cleanAiName(sessionStorage.getItem(AI_NAME_KEY)) || null;
+        n = cleanAiName(localStorage.getItem(AI_NAME_KEY)) || null;
+        const savedChats = localStorage.getItem('nameless-v52:guest-chats');
+        if (savedChats) {
+          const parsed = JSON.parse(savedChats);
+          if (Array.isArray(parsed)) {
+            const restored = parsed.filter((chat: unknown) => chat && typeof chat === 'object' && typeof (chat as Chat).id === 'string' && Array.isArray((chat as Chat).messages)).slice(0, MAX_CHATS) as Chat[];
+            setChats(restored);
+            setActiveId(restored[0]?.id ?? null);
+          }
+        }
+        setCustomInstructions(localStorage.getItem('nameless-v52:custom-instructions') || '');
         const savedPrefs = sessionStorage.getItem('nameless-labs-ai:preferences');
         if (savedPrefs) setPreferences((cur) => ({ ...cur, ...JSON.parse(savedPrefs) }));
-        setAiAvatar(sessionStorage.getItem('nameless-labs-ai:ai-avatar') || 'sparkles');
+        setAiAvatar(localStorage.getItem('nameless-labs-ai:ai-avatar') || 'sparkles');
       } catch {
         /* ignore */
       }
       setAiName(n);
-      setNameOpen(!n);
+      setNameOpen(false);
       setHydrated(true);
       return;
     }
@@ -454,7 +485,7 @@ export default function ChatPage() {
         if (st?.aiAvatar) setAiAvatar(st.aiAvatar);
         const name = st?.aiName || aiNameRef.current; // a name picked as a guest in this tab carries over
         setAiName(name);
-        setNameOpen(!name);
+        setNameOpen(false);
 
         // chats: account copy wins; chats made in this tab before signing in are kept and then saved too
         remote.forEach((c) => syncedRef.current.set(c.id, c.updatedAt));
@@ -485,7 +516,7 @@ export default function ChatPage() {
     };
   }, [authReady, userId]);
 
-  useEffect(() => { document.title = (aiName || 'Nameless AI') + ' · Nameless Labs'; }, [aiName]);
+  useEffect(() => { document.title = (aiName || 'Namless') + ' · Nameless Labs'; }, [aiName]);
 
   // save settings to the account whenever they change
   useEffect(() => {
@@ -513,8 +544,8 @@ export default function ChatPage() {
     setNameOpen(false);
     if (!ownerRef.current) {
       try {
-        sessionStorage.setItem(AI_NAME_KEY, n);
-        sessionStorage.setItem('nameless-labs-ai:ai-avatar', avatar);
+        localStorage.setItem(AI_NAME_KEY, n);
+        localStorage.setItem('nameless-labs-ai:ai-avatar', avatar);
       } catch {
         /* ignore */
       }
@@ -623,9 +654,10 @@ export default function ChatPage() {
           speaker?.begin();
           const res = await streamChat({
             messages: toApiMessages(convo),
+            customInstructions,
             model: modelId,
             userName: nameRef.current,
-            aiName: aiNameRef.current ?? undefined,
+            aiName: aiNameRef.current ?? 'Namless',
             persona: personaRef.current,
             tools: useTools,
             godmode: godmodeRef.current,
@@ -1010,6 +1042,9 @@ export default function ChatPage() {
         sync={sync}
         onSignIn={() => setAuthOpen(true)}
         onSignOut={signOut}
+        aiName={aiName || 'Namless'}
+        modelPool={modelPool}
+        onCustomize={() => setStableCustomizeOpen(true)}
       />
       {updatesOpen && <div className="fixed inset-0 z-[90] flex justify-end bg-black/60 backdrop-blur-sm" onMouseDown={(e) => {if(e.target===e.currentTarget)setUpdatesOpen(false);}}>
         <section role="dialog" aria-modal="true" aria-label="Nameless Labs updates" className="h-full w-full max-w-md overflow-y-auto border-l border-white/10 bg-[#101310] p-6 shadow-2xl">
@@ -1048,6 +1083,26 @@ export default function ChatPage() {
           <footer className="nl-settings-foot"><span>{user ? '✓ Preferences sync to your account' : 'Preferences saved for this tab'}</span><button onClick={() => setSettingsOpen(false)}>Done <span>↗</span></button></footer>
         </section>
       </div>}
+      {stableCustomizeOpen && <div className="stable-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setStableCustomizeOpen(false); }}>
+        <section className="stable-customize-modal" role="dialog" aria-modal="true" aria-labelledby="stable-customize-title">
+          <header className="stable-modal-header">
+            <div><span className="stable-eyebrow">YOUR WORKSPACE</span><h2 id="stable-customize-title">Customize AI</h2><p>Set the voice, atmosphere, and rules your assistant follows.</p></div>
+            <button type="button" onClick={() => setStableCustomizeOpen(false)} aria-label="Close customization">×</button>
+          </header>
+          <div className="stable-modal-body">
+            <div className="stable-setting-label">ASSISTANT IDENTITY</div>
+            <div className="stable-identity-row"><div><b>{aiName || 'Namless'}</b><small>How your assistant introduces itself</small></div><button type="button" onClick={() => { setStableCustomizeOpen(false); setNameOpen(true); }}>Rename ↗</button></div>
+            <div className="stable-setting-label">AMBIENT MOOD</div>
+            <div className="stable-mood-grid">
+              {([{id:'obsidian',name:'Obsidian Dark',swatch:'#8B5CF6'},{id:'midnight-cyber',name:'Cosmic Nebula',swatch:'#22D3EE'},{id:'emerald-zen',name:'Matrix Emerald',swatch:'#86EFAC'},{id:'solar-flare',name:'Solar Crimson',swatch:'#FB923C'}] as const).map((mood) => <button key={mood.id} type="button" onClick={() => applyTheme(mood.id)} className={(themeId === mood.id ? 'selected ' : '') + 'stable-mood-option'}><span style={{background:mood.swatch}}/><b>{mood.name}</b>{themeId === mood.id && <i>✓</i>}</button>)}
+            </div>
+            <label className="stable-setting-label" htmlFor="stable-custom-instructions">CUSTOM SYSTEM INSTRUCTIONS</label>
+            <textarea id="stable-custom-instructions" value={customInstructions} onChange={(event) => setCustomInstructions(event.target.value.slice(0,4000))} placeholder="Example: Keep answers concise, explain technical ideas with examples, and use Indian English." maxLength={4000}/>
+            <p className="stable-instruction-hint">These preferences are added to your messages before they reach the existing chat API. Keep secrets and passwords out of this field.</p>
+          </div>
+          <footer className="stable-modal-footer"><span>Saved automatically on this device</span><button type="button" onClick={() => setStableCustomizeOpen(false)}>Done</button></footer>
+        </section>
+      </div>}
       <NameAiModal
         open={nameOpen && authReady && !authOpen && !voice.active}
         initial={aiName}
@@ -1057,12 +1112,13 @@ export default function ChatPage() {
         onClose={aiName ? () => setNameOpen(false) : undefined}
       />
 
-      <section className="workspace-main relative z-10 flex min-w-0 flex-1 flex-col">
+      <section className={"workspace-main relative z-10 flex min-w-0 flex-1 flex-col " + (previewOpen && previewHtml ? 'stable-has-preview' : '')}>
         <header className="nl-commandbar">
           <div className="nl-commandbar-left">
             <button onClick={() => setSidebarOpen(true)} aria-label="Open sidebar" className="nl-icon-btn md:hidden"><MenuIcon /></button>
-            <button onClick={newChat} className="nl-brand" aria-label="New NamelessAI chat"><span className="nl-brand-mark">N</span><span className="hidden sm:block">NAMELESS<span>LABS</span></span></button>
+            <button onClick={newChat} className="nl-brand" aria-label="New NamelessAI chat"><span className="nl-brand-mark">N</span><span className="hidden sm:block">NAMELESS<span>LABS</span><small className="stable-version-tag">V5.2 STABLE</small></span></button>
             <span className="nl-bar-divider hidden sm:block" />
+            <div className="stable-header-model"><ModelPicker value={model} onChange={setModel} disabled={loading} tier={tier}/></div>
             <button type="button" onClick={() => setNameOpen(true)} className="nl-assistant-chip" title="Customize your assistant">
               <span className="nl-assistant-glyph">{({sparkles:'✦',bot:'◈',brain:'✺',rocket:'↗',cat:'◡',orbit:'◎',sun:'☼',moon:'☾',leaf:'❋',zap:'ϟ',flame:'♨',heart:'♡'} as Record<string,string>)[aiAvatar] || '✦'}</span>
               <span className="nl-assistant-copy"><b>{aiName || 'Nameless AI'}</b><small>PERSONAL WORKSPACE</small></span><span className="nl-chip-edit">⌄</span>
@@ -1077,6 +1133,7 @@ export default function ChatPage() {
             <div className={loading ? 'nl-status busy' : 'nl-status'}><i /> <span>{loading ? (godmode ? 'RUNNING' : 'THINKING') : 'READY'}</span></div>
             <button onClick={openUpdates} aria-label="Updates" title="Product updates" className="nl-icon-btn relative">◈{updatesUnread > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">{updatesUnread > 9 ? '9+' : updatesUnread}</span>}</button>
             <button onClick={() => setDevicesOpen(true)} aria-label="Devices" title="Developer devices" className="nl-icon-btn hidden sm:grid"><LaptopIcon width={16} height={16} /></button>
+            <button onClick={() => setStableCustomizeOpen(true)} aria-label="Customize AI" title="Customize AI" className="stable-customize-trigger">✦ <span>Customize</span></button>
             <button onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Workspace settings" className="nl-settings-btn"><span>⚙</span><b className="hidden sm:block">Settings</b></button>
             {messages.length > 0 && <button onClick={exportChat} aria-label="Export chat as Markdown" title="Export conversation" className="nl-icon-btn hidden sm:grid"><DownloadIcon /></button>}
             <button onClick={newChat} aria-label="New chat" title="New conversation" className="nl-new-btn"><PlusIcon /><span className="hidden sm:block">New</span></button>
@@ -1190,9 +1247,14 @@ export default function ChatPage() {
             </div>
           </div>
         )}
+        {previewOpen && previewHtml && <aside className="stable-preview-drawer" aria-label="HTML live preview">
+          <header><div><span className="stable-eyebrow">HTML WORKSPACE</span><b>Live canvas</b></div><button type="button" onClick={() => setPreviewOpen(false)} aria-label="Close HTML preview">×</button></header>
+          <nav><button type="button" className={previewTab === 'preview' ? 'active' : ''} onClick={() => setPreviewTab('preview')}>Live Preview</button><button type="button" className={previewTab === 'source' ? 'active' : ''} onClick={() => setPreviewTab('source')}>HTML Source</button><button type="button" className="stable-copy-html" onClick={() => void navigator.clipboard?.writeText(previewHtml)}>Copy</button></nav>
+          {previewTab === 'preview' ? <iframe title="Generated HTML preview" sandbox="allow-scripts" srcDoc={previewHtml} /> : <pre>{previewHtml}</pre>}
+        </aside>}
         <Composer
           loading={loading || uploading}
-          placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? current.name}…`}
+          placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? 'Namless'}…`}
           onSend={send}
           onStop={stop}
           onVoice={voice.supported ? () => (voice.active ? voice.stop() : startVoice()) : undefined}

@@ -7,13 +7,14 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  * It is safe to expose: data access is protected by Row Level Security (see supabase/schema.sql).
  */
 const DEFAULT_URL = 'https://nzaelikbjumaidaombmp.supabase.co';
+const DEFAULT_ANON_KEY = 'sb_publishable_xI4i15jxoh44D8USeKLLKQ_daeg0gtt';
 
 let client: SupabaseClient | null | undefined;
 
 export function getSupabase(): SupabaseClient | null {
   if (client !== undefined) return client;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_ANON_KEY;
   client = key
     ? createClient(url, key, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },

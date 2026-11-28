@@ -27,6 +27,9 @@ export function Sidebar({
   sync,
   onSignIn,
   onSignOut,
+  aiName = 'Namless',
+  modelPool,
+  onCustomize,
 }: {
   chats: Chat[];
   voiceTranscript?: Message[];
@@ -44,6 +47,9 @@ export function Sidebar({
   sync: 'off' | 'syncing' | 'synced' | 'error';
   onSignIn: () => void;
   onSignOut: () => void;
+  aiName?: string;
+  modelPool?: { remaining: number; limit: number; used: number } | null;
+  onCustomize?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [menu, setMenu] = useState(false);
@@ -67,10 +73,12 @@ export function Sidebar({
               N
             </span>
             <div className="leading-tight">
-              <h1 className="text-[15px] font-semibold tracking-tight text-white">NamelessAI</h1>
-              <p className="text-[11px] text-zinc-500">
-                by Nameless Labs · <span className="font-mono">{APP_VERSION_LABEL}</span>
+              <h1 className="text-[15px] font-semibold tracking-tight text-white">NamlessLabs</h1>
+              <p className="mt-1 flex items-center gap-1.5 text-[10px] text-zinc-500">
+                <span className="rounded-full border border-violet-300/20 bg-violet-300/[0.08] px-1.5 py-0.5 font-semibold tracking-wide text-violet-200">V5.2 STABLE</span>
+                <span>AI workspace</span>
               </p>
+              <p className="mt-1 truncate text-[11px] text-zinc-400">Assistant · {aiName}</p>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close sidebar" className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white md:hidden">
@@ -175,6 +183,12 @@ export function Sidebar({
           </ul>
         </nav>
 
+        <div className="border-t border-white/[0.08] px-4 pb-3 pt-4">
+          <div className="mb-2 flex items-center justify-between text-[11px]"><span className="font-medium text-zinc-400">3-hour message pool</span><b className="tabular-nums text-zinc-200">{modelPool ? `${modelPool.used}/${modelPool.limit}` : '—/25'}</b></div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full rounded-full bg-gradient-to-r from-violet-400 to-cyan-300 transition-all" style={{width:`${modelPool ? Math.min(100, (modelPool.used / Math.max(1,modelPool.limit))*100) : 0}%`}} /></div>
+          <a href="https://namlesslabs.in.net" target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[11px] font-medium text-violet-300 transition hover:text-violet-200">Upgrade to Plus — 1st Mo Free ↗</a>
+          <button type="button" onClick={onCustomize} className="mt-3 flex w-full items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/[0.07]"><span className="text-violet-300">✦</span> Customize AI <span className="ml-auto text-zinc-500">↗</span></button>
+        </div>
         <div className="relative border-t border-white/[0.08] p-3">
           {profile ? (
             <>
@@ -225,7 +239,7 @@ export function Sidebar({
                 <Avatar size={38} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-white">Guest</span>
-                  <span className="block truncate text-xs text-zinc-500">Not signed in · chats aren’t saved</span>
+                  <span className="block truncate text-xs text-zinc-500">Not signed in · saved in this browser</span>
                 </span>
               </div>
               <button
