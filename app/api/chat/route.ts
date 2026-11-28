@@ -279,10 +279,8 @@ Keep the final answer focused on outcomes, evidence, and next steps.`;
     const retryableStatuses = new Set([404, 408, 429, 500, 502, 503, 504]);
 
     let upstream: Response | null = null;
-    let selectedSlug = primarySlug;
     for (let index = 0; index < slugsToTry.length; index++) {
       const slug = slugsToTry[index];
-      selectedSlug = slug;
       try {
         upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
