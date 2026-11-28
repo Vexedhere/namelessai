@@ -37,7 +37,7 @@ import { useAuth } from '@/lib/useAuth';
 import { useVoiceMode } from '@/lib/useVoiceMode';
 import { defaultVoiceLang, findVoiceLang, parseYesNo } from '@/lib/voice';
 
-const AI_NAME_KEY = 'nameless-labs-ai:ai-name'; // sessionStorage only (guests): gone when the tab closes
+const AI_NAME_KEY = 'nameless-labs-ai:ai-name';
 const MAX_CHATS = 50;
 const MAX_STEPS = 10; // Godmode gets a larger, bounded tool-execution budget
 
@@ -446,7 +446,7 @@ export default function ChatPage() {
       setSync('off');
       let n: string | null = null;
       try {
-        n = cleanAiName(sessionStorage.getItem(AI_NAME_KEY)) || null;
+        n = cleanAiName(localStorage.getItem(AI_NAME_KEY)) || null;
         const savedChats = localStorage.getItem('nameless-v52:guest-chats');
         if (savedChats) {
           const parsed = JSON.parse(savedChats);
@@ -459,12 +459,12 @@ export default function ChatPage() {
         setCustomInstructions(localStorage.getItem('nameless-v52:custom-instructions') || '');
         const savedPrefs = sessionStorage.getItem('nameless-labs-ai:preferences');
         if (savedPrefs) setPreferences((cur) => ({ ...cur, ...JSON.parse(savedPrefs) }));
-        setAiAvatar(sessionStorage.getItem('nameless-labs-ai:ai-avatar') || 'sparkles');
+        setAiAvatar(localStorage.getItem('nameless-labs-ai:ai-avatar') || 'sparkles');
       } catch {
         /* ignore */
       }
       setAiName(n);
-      setNameOpen(!n);
+      setNameOpen(false);
       setHydrated(true);
       return;
     }
@@ -485,7 +485,7 @@ export default function ChatPage() {
         if (st?.aiAvatar) setAiAvatar(st.aiAvatar);
         const name = st?.aiName || aiNameRef.current; // a name picked as a guest in this tab carries over
         setAiName(name);
-        setNameOpen(!name);
+        setNameOpen(false);
 
         // chats: account copy wins; chats made in this tab before signing in are kept and then saved too
         remote.forEach((c) => syncedRef.current.set(c.id, c.updatedAt));
@@ -544,8 +544,8 @@ export default function ChatPage() {
     setNameOpen(false);
     if (!ownerRef.current) {
       try {
-        sessionStorage.setItem(AI_NAME_KEY, n);
-        sessionStorage.setItem('nameless-labs-ai:ai-avatar', avatar);
+        localStorage.setItem(AI_NAME_KEY, n);
+        localStorage.setItem('nameless-labs-ai:ai-avatar', avatar);
       } catch {
         /* ignore */
       }
@@ -657,7 +657,7 @@ export default function ChatPage() {
             customInstructions,
             model: modelId,
             userName: nameRef.current,
-            aiName: aiNameRef.current ?? undefined,
+            aiName: aiNameRef.current ?? 'Namless',
             persona: personaRef.current,
             tools: useTools,
             godmode: godmodeRef.current,
