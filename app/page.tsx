@@ -1174,7 +1174,7 @@ export default function ChatPage() {
           onInterrupt={voice.interrupt}
           hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
         />
-        {authReady && !user && guestNote && (
+        {authReady && !user && guestNote && messages.some((message) => message.role === 'assistant') && (
           <div className="mx-auto w-full max-w-3xl px-4 pb-2">
             <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-300/25 bg-amber-400/10 px-3.5 py-2 text-xs text-amber-100">
               <span className="flex-1 leading-snug">
