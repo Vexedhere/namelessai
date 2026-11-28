@@ -161,7 +161,10 @@ export async function POST(req: NextRequest) {
 
   // Delegate trusted IP and tier/quota checks to Supabase Edge Functions.
   // This keeps the service-role secret out of Vercel and the browser.
-  const clientIp = (req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || '').trim();
+  const forwardedFor = req.headers.get('x-forwarded-for') || '';
+  // Proxies append the connecting client address to the right of X-Forwarded-For.
+  // Prefer the platform-provided X-Real-IP header; never trust a caller-supplied leftmost hop.
+  const clientIp = (req.headers.get('x-real-ip') || forwardedFor.split(',').pop() || '').trim();
   if (clientIp) {
     const ipCheck = await fetch(supabaseUrl + '/functions/v1/ip-guard', {
       method: 'POST',
