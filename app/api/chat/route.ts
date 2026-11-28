@@ -269,32 +269,49 @@ Keep the final answer focused on outcomes, evidence, and next steps.`;
 
   try {
     const primarySlug = resolveSlug(modelId);
-    const fallbackSlugs = ['google/gemini-2.5-flash', 'openai/gpt-4o-mini'];
-    const slugsToTry = [primarySlug, ...fallbackSlugs.filter((slug) => slug !== primarySlug)];
+    // Configure a small, ordered fallback pool with OPENROUTER_FALLBACK_MODELS.
+    // Defaults stay inexpensive; duplicates and malformed slugs are discarded.
+    const configuredFallbacks = (process.env.OPENROUTER_FALLBACK_MODELS || 'google/gemini-2.5-flash,openai/gpt-4o-mini')
+      .split(',')
+      .map((slug) => slug.trim())
+      .filter((slug) => /^[a-z0-9._-]+\/[a-z0-9._:-]+$/i.test(slug));
+    const slugsToTry = [...new Set([primarySlug, ...configuredFallbacks])].slice(0, 4);
+    const retryableStatuses = new Set([404, 408, 429, 500, 502, 503, 504]);
 
     let upstream: Response | null = null;
-    for (const slug of slugsToTry) {
-      upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': siteUrl,
-          'X-Title': 'Nameless Labs AI',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: slug,
-          messages: payloadMessages,
-          stream: true,
-          max_tokens: MAX_TOKENS,
-          ...(useTools ? { tools: activeTools, tool_choice: 'auto' } : {}),
-        }),
-        signal: req.signal,
-      });
+    let selectedSlug = primarySlug;
+    for (let index = 0; index < slugsToTry.length; index++) {
+      const slug = slugsToTry[index];
+      selectedSlug = slug;
+      try {
+        upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'HTTP-Referer': siteUrl,
+            'X-Title': 'Nameless Labs AI',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: slug,
+            messages: payloadMessages,
+            stream: true,
+            max_tokens: MAX_TOKENS,
+            ...(useTools ? { tools: activeTools, tool_choice: 'auto' } : {}),
+          }),
+          signal: req.signal,
+        });
+      } catch (err) {
+        if (req.signal.aborted) throw err;
+        console.warn(`OpenRouter model ${slug} could not be reached; trying the next configured fallback.`);
+        upstream = null;
+        continue;
+      }
 
-      // If a model ID is unavailable, automatically try a known fallback.
-      if (upstream.status !== 404) break;
-      console.warn(`OpenRouter model ${slug} returned 404; trying fallback.`);
+      if (upstream.ok || !retryableStatuses.has(upstream.status) || index === slugsToTry.length - 1) break;
+      console.warn(`OpenRouter model ${slug} returned ${upstream.status}; trying the next configured fallback.`);
+      await upstream.body?.cancel().catch(() => undefined);
+      upstream = null;
     }
 
     if (!upstream || !upstream.ok || !upstream.body) {
