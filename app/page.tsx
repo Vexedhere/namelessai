@@ -425,7 +425,9 @@ export default function ChatPage() {
       setSync('off');
       let n: string | null = null;
       try {
-        n = cleanAiName(sessionStorage.getItem(AI_NAME_KEY)) || null;\n        const savedPrefs = sessionStorage.getItem('nameless-labs-ai:preferences');\n        if (savedPrefs) setPreferences((cur) => ({ ...cur, ...JSON.parse(savedPrefs) }));
+        n = cleanAiName(sessionStorage.getItem(AI_NAME_KEY)) || null;
+        const savedPrefs = sessionStorage.getItem('nameless-labs-ai:preferences');
+        if (savedPrefs) setPreferences((cur) => ({ ...cur, ...JSON.parse(savedPrefs) }));
         setAiAvatar(sessionStorage.getItem('nameless-labs-ai:ai-avatar') || 'sparkles');
       } catch {
         /* ignore */
