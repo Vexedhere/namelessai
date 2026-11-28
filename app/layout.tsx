@@ -10,8 +10,22 @@ const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', displ
 const hud = Michroma({ subsets: ['latin'], weight: '400', variable: '--font-hud', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: `Nameless Labs AI ${APP_VERSION_LABEL} | Mythical Studios`,
-  description: 'Next-generation AI workspace powered by NamelessAI and custom model tiers.',
+  metadataBase: new URL('https://app.namlesslabs.in.net'),
+  title: 'NamelessAI | AI workspace by Nameless Labs',
+  description: 'Think, research, code, analyse files, and work through multi-step tasks in one AI workspace. Explore chat, agent workflows, and built-in tools.',
+  applicationName: 'NamelessAI',
+  openGraph: {
+    type: 'website',
+    url: 'https://app.namlesslabs.in.net',
+    siteName: 'NamelessAI',
+    title: 'NamelessAI | AI workspace by Nameless Labs',
+    description: 'An AI workspace for answers, research, coding, files, and multi-step tasks.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'NamelessAI | AI workspace by Nameless Labs',
+    description: 'An AI workspace for answers, research, coding, files, and multi-step tasks.',
+  },
 };
 
 export const viewport: Viewport = {
