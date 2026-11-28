@@ -1,0 +1,19 @@
+name: Validate V5.2 Stable
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/v52-stable-frontend]
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
