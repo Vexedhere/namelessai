@@ -448,7 +448,8 @@ export default function ChatPage() {
           if (st.theme) applyTheme(st.theme);
           if (st.persona && PERSONA_IDS.has(st.persona)) setPersona(st.persona);
           if (st.model && MODELS.some((m) => m.id === st.model)) setModel(st.model);
-          if (st.voiceLang) setVoiceLang(st.voiceLang);\n          if (st.preferences) setPreferences((cur) => ({ ...cur, ...st.preferences }));
+          if (st.voiceLang) setVoiceLang(st.voiceLang);
+          if (st.preferences) setPreferences((cur) => ({ ...cur, ...st.preferences }));
         }
         if (st?.aiAvatar) setAiAvatar(st.aiAvatar);
         const name = st?.aiName || aiNameRef.current; // a name picked as a guest in this tab carries over
