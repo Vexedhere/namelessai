@@ -14,14 +14,6 @@ export type ModelDef = {
 
 export const MODELS: ModelDef[] = [
   {
-    id: 'nameless-ai',
-    name: 'NamelessAI Core',
-    badge: 'Custom',
-    tagline: 'Our default assistant, powered by the configured base model and workspace tools.',
-    accent: ['#22d3ee', '#a78bfa'],
-    tools: true,
-  },
-  {
     id: 'pulse-nano',
     name: 'Pulse 5.2 Nano',
     badge: 'Free',
