@@ -41,7 +41,7 @@ export function CommandDashboard({ chats, modelName, signedIn, userName, onLaunc
           <h1>Make room for<br /><em>better thinking.</em></h1>
           <p className="studio-description">{APP_TAGLINE} Bring a question, a rough idea, a file, or a task that needs doing. Start wherever you are.</p>
           <div className="studio-primary-actions">
-            <button type="button" onClick={() => onLaunch('')} className="studio-primary-action">Start a conversation <span>↗</span></button>
+            <button type="button" onClick={() => document.querySelector<HTMLTextAreaElement>('[aria-label="Message"]')?.focus()} className="studio-primary-action">Start a conversation <span>↗</span></button>
             <button type="button" onClick={onAgent} className="studio-secondary-action">Open Agent <span>↗</span></button>
           </div>
         </div>
