@@ -1,0 +1,10 @@
+{
+  "name": "NamelessAI V5.1 Stable",
+  "description": "A futuristic multi-mode AI workspace featuring curated theme customization, interactive Voice HUD, Agent Mode with web grounding, project organization, file uploads, and transparent usage analytics.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
