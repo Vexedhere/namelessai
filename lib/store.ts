@@ -59,5 +59,8 @@ export function setStorePusher(fn: Pusher | null, onStatus?: (s: Status) => void
 
 export function onStoreHydrate(fn: () => void) {
   hydrateListeners.add(fn);
-  return () => hydrateListeners.delete(fn);
+  // React effect cleanups must return void, not Set.delete()'s boolean result.
+  return () => {
+    hydrateListeners.delete(fn);
+  };
 }
