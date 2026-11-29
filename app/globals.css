@@ -304,3 +304,78 @@ html, body { background: var(--studio-bg); color: var(--studio-text); }
 @media(max-width:900px){.nova-home,.nova-agent{width:min(100% - 40px,760px)}.nova-orb{right:4%;opacity:.6}.nova-action-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.nova-home,.nova-agent{width:calc(100% - 28px);padding:24px 0}.nova-hero{min-height:330px;padding:28px 22px;border-radius:21px}.nova-hero h1,.nova-agent-hero h1{font-size:clamp(40px,12vw,54px)}.nova-orb{right:-85px;width:210px;height:210px;opacity:.38}.nova-hero-index{right:15px;bottom:13px}.nova-hero-actions{flex-wrap:wrap}.nova-section-title{align-items:flex-start;flex-direction:column;gap:6px}.nova-action-grid{gap:8px}.nova-action{min-height:125px;padding:12px}.nova-utility-row{flex-wrap:wrap}.nova-utility-row button{flex:1 1 42%}.nova-recent-list small{display:none}.nova-agent-hero{grid-template-columns:1fr;gap:25px;padding:30px 22px}.nova-agent-core{display:none}.nova-mission-grid{grid-template-columns:1fr}.nova-agent-head{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.nova-action,.nova-mission-grid button{transition:none}}
+
+
+/* ── V5.2 alignment + theme-coherent navigation ───────────────── */
+.nl-sidebar {
+  flex: 0 0 264px;
+  width: 264px !important;
+  min-width: 264px !important;
+  color: var(--studio-text) !important;
+  background: var(--studio-panel) !important;
+  border-right: 1px solid var(--studio-line) !important;
+  box-shadow: 10px 0 38px color-mix(in srgb, var(--studio-bg) 18%, transparent);
+}
+.nl-sidebar .text-white,
+.nl-sidebar .text-zinc-100,
+.nl-sidebar .text-zinc-200,
+.nl-sidebar .text-zinc-300 { color: var(--studio-text) !important; }
+.nl-sidebar .text-zinc-400 { color: var(--studio-muted) !important; }
+.nl-sidebar .text-zinc-500,
+.nl-sidebar .text-zinc-600 { color: var(--studio-dim) !important; }
+.nl-sidebar .bg-white\\/\\[0\\.05\\],
+.nl-sidebar .bg-white\\/\\[0\\.025\\],
+.nl-sidebar .bg-white\\/\\[0\\.03\\],
+.nl-sidebar .bg-white\\/\\[0\\.09\\] {
+  background: color-mix(in srgb, var(--studio-text) 4%, transparent) !important;
+}
+.nl-sidebar .border-white\\/10,
+.nl-sidebar .border-white\\/\\[0\\.08\\],
+.nl-sidebar .border-white\\/\\[0\\.07\\] { border-color: var(--studio-line) !important; }
+.nl-sidebar .text-violet-100,
+.nl-sidebar .text-violet-200,
+.nl-sidebar .text-cyan-200 { color: var(--studio-accent) !important; }
+.nl-sidebar .border-violet-300\\/35,
+.nl-sidebar .border-violet-300\\/20,
+.nl-sidebar .border-cyan-300\\/20 { border-color: color-mix(in srgb, var(--studio-accent) 34%, var(--studio-line)) !important; }
+.nl-sidebar .bg-violet-400\\/\\[0\\.10\\],
+.nl-sidebar .bg-cyan-300\\/\\[0\\.07\\] { background: color-mix(in srgb, var(--studio-accent) 9%, transparent) !important; }
+.nl-sidebar input {
+  color: var(--studio-text) !important;
+  background: color-mix(in srgb, var(--studio-text) 4%, transparent) !important;
+  border-color: var(--studio-line) !important;
+}
+.nl-sidebar input::placeholder { color: var(--studio-dim) !important; }
+.nl-sidebar button:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 3px; }
+
+.workspace-main { min-width: 0; }
+.workspace-main > .scroll-thin { width: 100%; min-height: 0; }
+.nova-home, .nova-agent {
+  width: min(calc(100% - 64px), 1120px);
+  margin-inline: auto;
+  padding-top: 38px;
+}
+.nova-hero { min-height: 310px; }
+.nova-action-grid { gap: 12px; }
+.nova-action { min-height: 132px; }
+.workspace-composer {
+  width: min(100%, 1000px) !important;
+  max-width: 1000px !important;
+  margin-inline: auto !important;
+}
+.nl-commandbar { background: var(--studio-panel) !important; }
+.nl-mode-dock { background: var(--studio-panel-raised) !important; }
+.workspace-composer-box { background: var(--studio-panel-raised) !important; }
+.composer-enhance { background: color-mix(in srgb, var(--studio-text) 7%, transparent) !important; }
+.workspace-composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--studio-accent) 58%, var(--studio-line)) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-accent) 9%, transparent), 0 12px 36px rgba(0,0,0,.12) !important;
+}
+@media (max-width: 900px) {
+  .nl-sidebar { flex-basis: 245px; width: 245px !important; min-width: 245px !important; }
+  .nova-home, .nova-agent { width: min(calc(100% - 40px), 760px); }
+}
+@media (max-width: 640px) {
+  .nl-sidebar { flex-basis: min(86vw, 300px); width: min(86vw, 300px) !important; min-width: min(86vw, 300px) !important; }
+  .nova-home, .nova-agent { width: calc(100% - 28px); padding-top: 24px; }
+}

@@ -75,7 +75,7 @@ export function Sidebar({
     <>
       {open && <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" onClick={onClose} />}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[18.5rem] flex-col border-r border-white/[0.08] bg-[#0a0d0b]/95 backdrop-blur-2xl transition-all duration-300 md:static md:translate-x-0 ${
+        className={`nl-sidebar fixed inset-y-0 left-0 z-50 flex w-[18.5rem] flex-col border-r border-white/[0.08] bg-[#0a0d0b]/95 backdrop-blur-2xl transition-all duration-300 md:static md:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'md:w-0 md:min-w-0 md:overflow-hidden md:border-r-0' : ''}`}
         aria-hidden={collapsed ? true : undefined}
