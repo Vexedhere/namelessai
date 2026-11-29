@@ -45,6 +45,7 @@ export async function streamChat(p: {
   userName?: string;
   aiName?: string;
   persona?: string;
+  customInstructions?: string;
   tools: boolean;
   godmode?: boolean;
   voice: boolean;
@@ -62,6 +63,7 @@ export async function streamChat(p: {
       userName: p.userName,
       aiName: p.aiName,
       persona: p.persona,
+      customInstructions: p.customInstructions,
       tools: p.tools,
       godmode: p.godmode === true,
       voice: p.voice,

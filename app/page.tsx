@@ -89,7 +89,9 @@ export default function ChatPage() {
     enterToSend: true,
     showTips: true,
     developerMode: true,
+    customInstructions: '',
   });
+  const customInstructionsRef = useRef('');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -111,6 +113,7 @@ export default function ChatPage() {
   const [godmode, setGodmode] = useState(false);
   const godmodeRef = useRef(false);
   godmodeRef.current = godmode;
+  customInstructionsRef.current = preferences.customInstructions;
   const [voiceLang, setVoiceLang] = useState('en-IN');
   const [pendingEmail, setPendingEmail] = useState<PendingEmail | null>(null);
   const agentRef = useRef(true);
@@ -641,6 +644,7 @@ export default function ChatPage() {
             userName: nameRef.current,
             aiName: aiNameRef.current ?? undefined,
             persona: personaRef.current,
+            customInstructions: customInstructionsRef.current || undefined,
             tools: useTools,
             godmode: godmodeRef.current,
             voice: !!speaker,
@@ -805,6 +809,19 @@ export default function ChatPage() {
     if (!msgs.length) return;
     void run(active.id, msgs, model);
   }, [active, loading, model, run]);
+
+  /** Edit an earlier user message: everything after it is dropped and the conversation continues from the edit. */
+  const editMessage = useCallback(
+    (msgId: string, text: string) => {
+      const trimmed = text.trim();
+      if (loading || !active || !trimmed) return;
+      const idx = active.messages.findIndex((m) => m.id === msgId);
+      if (idx < 0 || active.messages[idx].role !== 'user') return;
+      const edited: Message = { ...active.messages[idx], content: trimmed };
+      void run(active.id, [...active.messages.slice(0, idx), edited], model);
+    },
+    [active, loading, model, run],
+  );
 
   const newChat = useCallback(() => {
     abortRef.current?.abort();
@@ -1065,6 +1082,9 @@ export default function ChatPage() {
               <div className="nl-settings-row"><div><b>Personality</b><small>How your assistant responds</small></div><div className="nl-settings-control"><PersonaButton value={persona} onChange={changePersona} disabled={loading} /></div></div>
               <div className="nl-settings-row"><div><b>Voice language</b><small>Speech recognition and voice output</small></div><select className="nl-settings-select" value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)}>{['en-IN','en-US','en-GB','te-IN','hi-IN','ta-IN','kn-IN','ml-IN'].map(x => <option key={x} value={x}>{({ 'en-IN':'English (India)','en-US':'English (US)','en-GB':'English (UK)','te-IN':'Telugu','hi-IN':'Hindi','ta-IN':'Tamil','kn-IN':'Kannada','ml-IN':'Malayalam' } as Record<string,string>)[x]}</option>)}</select></div>
             </section>
+            <section className="nl-settings-section"><div className="nl-settings-section-title"><span>✎</span><div><b>Custom instructions</b><small>Standing preferences applied to every chat</small></div></div>
+              <div className="nl-settings-row" style={{ display: 'block' }}><textarea value={preferences.customInstructions} maxLength={1500} rows={4} onChange={(e) => setPreferences((v) => ({ ...v, customInstructions: e.target.value }))} placeholder="e.g. I'm a backend developer. Be concise, prefer TypeScript, and show code before explanation." aria-label="Custom instructions" className="scroll-thin w-full resize-y rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-white placeholder-zinc-600 outline-none transition focus:border-cyan-400/50" /><small className="mt-1 block text-right text-[11px] text-zinc-500">{preferences.customInstructions.length} / 1500 · {user ? 'saved to your account' : 'kept for this tab only'}</small></div>
+            </section>
             <section className="nl-settings-section"><div className="nl-settings-section-title"><span>◐</span><div><b>Appearance &amp; layout</b><small>Shape your workspace</small></div></div>
               <div className="nl-settings-row"><div><b>Theme &amp; mood</b><small>Switch instantly, no reload</small></div><ThemeButton /></div>
               <div className="nl-settings-row"><div><b>Interface density</b><small>Choose your working rhythm</small></div><div className="nl-segment">{(['comfortable','compact'] as const).map(x=><button key={x} onClick={()=>setPreferences(v=>({...v,density:x}))} className={preferences.density===x?'selected':''}>{x==='comfortable'?'Comfort':'Compact'}</button>)}</div></div>
@@ -1156,6 +1176,7 @@ export default function ChatPage() {
                   streaming={loading && i === lastIndex && m.role === 'assistant'}
                   canRegenerate={!loading && i === lastIndex && m.role === 'assistant'}
                   onRegenerate={regenerate}
+                  onEdit={loading ? undefined : editMessage}
                   continuation={i > 0 && messages[i - 1].role === 'assistant'}
                 />
               ))}

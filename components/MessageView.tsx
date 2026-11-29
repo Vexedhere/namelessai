@@ -13,6 +13,7 @@ function MessageViewImpl({
   streaming,
   canRegenerate,
   onRegenerate,
+  onEdit,
   continuation = false,
   assistantName,
 }: {
@@ -20,18 +21,69 @@ function MessageViewImpl({
   streaming: boolean;
   canRegenerate: boolean;
   onRegenerate: () => void;
+  /** present when this user message may be edited (not while a reply is generating) */
+  onEdit?: (id: string, text: string) => void;
   /** previous message was also the assistant's (tool step): hide the avatar + name */
   continuation?: boolean;
   assistantName?: string | null;
 }) {
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
 
   if (message.role === 'user') {
+    // Agent-mode turns store a long instruction wrapper in `content`; those are not editable here.
+    const editable = !!onEdit && !message.content.startsWith('GODMODE');
+    if (editing) {
+      const save = () => {
+        const t = draft.trim();
+        if (!t) return;
+        setEditing(false);
+        onEdit?.(message.id, t);
+      };
+      return (
+        <div className="animate-rise flex justify-end">
+          <div className="w-full max-w-[85%] rounded-[22px] border border-cyan-400/40 bg-white/[0.04] p-3">
+            <textarea
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setEditing(false);
+                else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  save();
+                }
+              }}
+              rows={Math.min(10, Math.max(2, draft.split('\n').length))}
+              aria-label="Edit your message"
+              className="scroll-thin w-full resize-none bg-transparent px-2 py-1 text-[15px] leading-relaxed text-white outline-none"
+            />
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <span className="mr-auto pl-2 text-[11px] text-zinc-500">Replies after this message will be replaced · Ctrl/⌘ Enter to send</span>
+              <button onClick={() => setEditing(false)} className="rounded-xl px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10">Cancel</button>
+              <button onClick={save} disabled={!draft.trim()} className="rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-40">Save &amp; send</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
     return (
-      <div className="animate-rise flex justify-end">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[22px] rounded-br-md border border-lime-200/15 bg-lime-200/[0.075] px-5 py-3.5 text-[15px] leading-relaxed text-zinc-100 shadow-lg shadow-black/10">
+      <div className="animate-rise group flex flex-col items-end gap-1">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[22px] rounded-br-md border border-cyan-400/20 bg-cyan-400/[0.09] px-5 py-3.5 text-[15px] leading-relaxed text-zinc-100 shadow-lg shadow-black/10">
           {message.content}
         </div>
+        {editable && (
+          <button
+            onClick={() => {
+              setDraft(message.content);
+              setEditing(true);
+            }}
+            className="rounded-lg px-2 py-1 text-xs text-zinc-500 opacity-70 transition hover:bg-white/10 hover:text-white focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+          >
+            Edit
+          </button>
+        )}
       </div>
     );
   }

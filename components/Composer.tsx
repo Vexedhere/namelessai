@@ -3,6 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { HandsFreeIcon, MicIcon, SendIcon, StopIcon } from './Icons';
 import { ModelPicker } from './ModelPicker';
+import { onStoreHydrate, storeGet, storeSet } from '@/lib/store';
+
+const SAVED_KEY = 'savedPrompts';
+const MAX_SAVED = 20;
+const loadSaved = (): string[] => {
+  const raw = storeGet<unknown>(SAVED_KEY, []);
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, MAX_SAVED) : [];
+};
 
 export function Composer({
   loading,
@@ -45,6 +53,20 @@ export function Composer({
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [enhanced, setEnhanced] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Saved prompts live in the account-synced store (guests: memory only, gone on refresh).
+  const [saved, setSaved] = useState<string[]>([]);
+  const [savedOpen, setSavedOpen] = useState(false);
+  useEffect(() => {
+    setSaved(loadSaved());
+    const off = onStoreHydrate(() => setSaved(loadSaved()));
+    return () => {
+      off();
+    };
+  }, []);
+  const persistSaved = (next: string[]) => {
+    setSaved(next);
+    storeSet(SAVED_KEY, next);
+  };
   const commands = [
     { command: '/research', label: 'Deep research', hint: 'Investigate a topic and compare sources', prefix: 'Research this thoroughly, compare reliable sources, cite evidence, and distinguish facts from uncertainty.\n\n' },
     { command: '/plan', label: 'Create a plan', hint: 'Turn the request into actionable steps', prefix: 'Create a practical step-by-step plan with milestones, dependencies, and a definition of done.\n\n' },
@@ -114,6 +136,36 @@ export function Composer({
           aria-label="Message"
           className="scroll-thin max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 text-white placeholder-zinc-500 outline-none"
         />
+        <div className="relative shrink-0">
+          <button type="button" onClick={() => setSavedOpen((v) => !v)} aria-haspopup="menu" aria-expanded={savedOpen} aria-label="Saved prompts" title="Saved prompts" className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 text-zinc-300 transition hover:bg-white/10 hover:text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 3h12v18l-6-4-6 4V3Z" /></svg>
+          </button>
+          {savedOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => setSavedOpen(false)} />
+              <div role="menu" className="animate-pop absolute bottom-full right-0 z-40 mb-2 w-[min(88vw,22rem)] rounded-2xl border border-white/10 bg-[#0d0c14]/97 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-2xl">
+                <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Saved prompts</p>
+                <ul className="scroll-thin max-h-60 overflow-y-auto">
+                  {saved.length === 0 && <li className="px-3 py-2 text-sm text-zinc-500">Nothing saved yet. Type a prompt, then save it here.</li>}
+                  {saved.map((p, i) => (
+                    <li key={`${i}-${p.slice(0, 12)}`} className="group flex items-center gap-1 rounded-xl hover:bg-white/[0.06]">
+                      <button type="button" role="menuitem" onClick={() => { setValue(p); setSavedOpen(false); ref.current?.focus(); }} className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm text-zinc-200" title={p}>{p}</button>
+                      <button type="button" aria-label="Delete saved prompt" onClick={() => persistSaved(saved.filter((_, n) => n !== i))} className="px-2.5 py-2 text-zinc-500 transition hover:text-red-300">×</button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={!value.trim() || saved.length >= MAX_SAVED || saved.includes(value.trim())}
+                  onClick={() => persistSaved([...saved, value.trim().slice(0, 2000)])}
+                  className="mt-1 w-full rounded-xl border border-cyan-400/25 bg-cyan-400/10 px-3 py-2 text-sm text-white transition hover:bg-cyan-400/[0.17] disabled:opacity-40"
+                >
+                  {saved.length >= MAX_SAVED ? `Limit of ${MAX_SAVED} reached` : 'Save current text'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <button type="button" onClick={() => fileRef.current?.click()} disabled={loading || files.length >= 5} aria-label="Attach files" title="Attach up to 5 files (PDF, Word, Excel, PowerPoint, ZIP, images, text and code)" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48"/></svg></button>
         {!loading && <button type="button" onClick={() => setEnhanced((v) => !v)} aria-pressed={enhanced} title="Structure your prompt before sending" className={`composer-enhance grid h-10 shrink-0 place-items-center rounded-2xl px-3 text-xs font-semibold transition ${enhanced ? 'is-active' : ''}`}>✧ <span className="hidden sm:inline">{enhanced ? 'Enhanced' : 'Enhance'}</span></button>}
         {loading ? (
