@@ -323,23 +323,10 @@ html, body { background: var(--studio-bg); color: var(--studio-text); }
 .nl-sidebar .text-zinc-400 { color: var(--studio-muted) !important; }
 .nl-sidebar .text-zinc-500,
 .nl-sidebar .text-zinc-600 { color: var(--studio-dim) !important; }
-.nl-sidebar .bg-white\\/\\[0\\.05\\],
-.nl-sidebar .bg-white\\/\\[0\\.025\\],
-.nl-sidebar .bg-white\\/\\[0\\.03\\],
-.nl-sidebar .bg-white\\/\\[0\\.09\\] {
+.nl-sidebar [class*="bg-white/"] {
   background: color-mix(in srgb, var(--studio-text) 4%, transparent) !important;
 }
-.nl-sidebar .border-white\\/10,
-.nl-sidebar .border-white\\/\\[0\\.08\\],
-.nl-sidebar .border-white\\/\\[0\\.07\\] { border-color: var(--studio-line) !important; }
-.nl-sidebar .text-violet-100,
-.nl-sidebar .text-violet-200,
-.nl-sidebar .text-cyan-200 { color: var(--studio-accent) !important; }
-.nl-sidebar .border-violet-300\\/35,
-.nl-sidebar .border-violet-300\\/20,
-.nl-sidebar .border-cyan-300\\/20 { border-color: color-mix(in srgb, var(--studio-accent) 34%, var(--studio-line)) !important; }
-.nl-sidebar .bg-violet-400\\/\\[0\\.10\\],
-.nl-sidebar .bg-cyan-300\\/\\[0\\.07\\] { background: color-mix(in srgb, var(--studio-accent) 9%, transparent) !important; }
+.nl-sidebar [class*="border-white/"] { border-color: var(--studio-line) !important; }
 .nl-sidebar input {
   color: var(--studio-text) !important;
   background: color-mix(in srgb, var(--studio-text) 4%, transparent) !important;
