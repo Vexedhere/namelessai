@@ -260,38 +260,68 @@ Keep the final answer focused on outcomes, evidence, and next steps.`;
     const fallbackSlugs = ['google/gemini-2.5-flash', 'openai/gpt-4o-mini'];
     const slugsToTry = [primarySlug, ...fallbackSlugs.filter((slug) => slug !== primarySlug)];
 
+    // Try each model in turn. A model is skipped when it is missing (404), rate-limited (429),
+    // timing out (408/504), failing upstream (5xx), unreachable, or silent for FIRST_BYTE_MS.
+    // Auth/credit errors (401/402) and client errors are not retried: another model will not fix them.
+    // The timeout covers only the wait for response headers, so a long stream is never cut off.
+    const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
+    const FIRST_BYTE_MS = 25_000;
     let upstream: Response | null = null;
-    for (const slug of slugsToTry) {
-      upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': siteUrl,
-          'X-Title': 'Nameless Labs AI',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: slug,
-          messages: payloadMessages,
-          stream: true,
-          max_tokens: MAX_TOKENS,
-          ...(useTools ? { tools: activeTools, tool_choice: 'auto' } : {}),
-        }),
-        signal: req.signal,
-      });
+    let usedSlug = primarySlug;
+    for (let i = 0; i < slugsToTry.length; i++) {
+      const slug = slugsToTry[i];
+      const lastAttempt = i === slugsToTry.length - 1;
+      if (req.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+      const attempt = new AbortController();
+      const onClientAbort = () => attempt.abort();
+      req.signal.addEventListener('abort', onClientAbort, { once: true });
+      const timer = setTimeout(() => attempt.abort(), FIRST_BYTE_MS);
+      let res: Response | null = null;
+      try {
+        res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'HTTP-Referer': siteUrl,
+            'X-Title': 'Nameless Labs AI',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: slug,
+            messages: payloadMessages,
+            stream: true,
+            max_tokens: MAX_TOKENS,
+            ...(useTools ? { tools: activeTools, tool_choice: 'auto' } : {}),
+          }),
+          signal: attempt.signal,
+        });
+      } catch (err) {
+        if (req.signal.aborted) throw err; // the person cancelled: stop everything
+        console.warn(`OpenRouter model ${slug} unreachable or too slow; trying fallback.`, err);
+      } finally {
+        clearTimeout(timer);
+      }
 
-      // If a model ID is unavailable, automatically try a known fallback.
-      if (upstream.status !== 404) break;
-      console.warn(`OpenRouter model ${slug} returned 404; trying fallback.`);
+      upstream = res;
+      usedSlug = slug;
+      const retry = !res || RETRYABLE.has(res.status);
+      if (!retry || lastAttempt) break; // keep the listener: it also cancels the live stream
+      req.signal.removeEventListener('abort', onClientAbort);
+      if (res) {
+        console.warn(`OpenRouter model ${slug} returned ${res.status}; trying fallback.`);
+        await res.body?.cancel().catch(() => {});
+      }
     }
 
     if (!upstream || !upstream.ok || !upstream.body) {
-      const status = upstream?.status ?? 502;
+      const status = upstream?.status ?? 504;
       const raw = upstream ? await upstream.text().catch(() => '') : '';
       return jsonError(friendlyUpstreamError(status, raw), status === 401 ? 502 : status);
     }
 
-    return eventResponse(sseToEventStream(upstream.body), 'openrouter');
+    const response = eventResponse(sseToEventStream(upstream.body), 'openrouter');
+    response.headers.set('X-Nameless-Upstream-Model', usedSlug); // which model actually answered (may be a fallback)
+    return response;
   } catch (err) {
     if (req.signal.aborted) return jsonError('Request cancelled.', 499);
     console.error('Chat API error:', err);

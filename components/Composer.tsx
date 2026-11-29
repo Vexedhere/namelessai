@@ -19,6 +19,7 @@ export function Composer({
   poolRemaining,
   poolLimit,
   enterToSend = true,
+  prefill,
 }: {
   loading: boolean;
   placeholder: string;
@@ -36,6 +37,8 @@ export function Composer({
   poolRemaining?: number;
   poolLimit?: number;
   enterToSend?: boolean;
+  /** put this text in the box and focus it; a new `n` re-applies even if the text is the same */
+  prefill?: { text: string; n: number } | null;
 }) {
   const [value, setValue] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -46,6 +49,7 @@ export function Composer({
     { command: '/research', label: 'Deep research', hint: 'Investigate a topic and compare sources', prefix: 'Research this thoroughly, compare reliable sources, cite evidence, and distinguish facts from uncertainty.\n\n' },
     { command: '/plan', label: 'Create a plan', hint: 'Turn the request into actionable steps', prefix: 'Create a practical step-by-step plan with milestones, dependencies, and a definition of done.\n\n' },
     { command: '/code', label: 'Code assistant', hint: 'Implement and review code', prefix: 'Act as a senior software engineer. Explain assumptions, write maintainable code, and include edge cases and tests.\n\n' },
+    { command: '/write', label: 'Creative writing', hint: 'Draft, rewrite and brainstorm', prefix: 'Act as a thoughtful writing partner. Match the tone I ask for, keep it natural and specific, and offer one alternative angle.\n\n' },
     { command: '/explain', label: 'Explain simply', hint: 'Clear explanation with examples', prefix: 'Explain this from first principles using a concrete example and a short recap.\n\n' },
     { command: '/summarize', label: 'Summarize', hint: 'Extract key points and decisions', prefix: 'Summarize into key points, decisions, risks, and next actions.\n\n' },
   ];
@@ -58,6 +62,19 @@ export function Composer({
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [value]);
+
+  useEffect(() => {
+    if (!prefill) return;
+    setValue(prefill.text);
+    setCommandsOpen(false);
+    const el = ref.current;
+    if (el) {
+      el.focus();
+      const end = prefill.text.length;
+      requestAnimationFrame(() => el.setSelectionRange(end, end));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill?.n]);
 
   const submit = () => {
     let text = value.trim();

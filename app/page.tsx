@@ -21,7 +21,8 @@ import { setAppCommandHandler, setConfirmHandler, type AppCommand, type ConfirmR
 import { wakeWordsFor } from '@/lib/wake';
 import { NameAiModal } from '@/components/NameAiModal';
 import { cleanAiName, fetchAccount, pushData, pushSettings } from '@/lib/account';
-import { hydrateStore, resetStore, setStorePusher } from '@/lib/store';
+import { hydrateStore, onStoreHydrate, resetStore, setStorePusher } from '@/lib/store';
+import { loadPinned, togglePinned } from '@/lib/pins';
 import { DEFAULT_THEME, applyTheme, getCurrentTheme } from '@/lib/theme';
 import { VoiceBar } from '@/components/VoiceBar';
 import { VoiceHUD } from '@/components/VoiceHUD';
@@ -74,6 +75,9 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false); // desktop icon-rail mode
+  const [pinned, setPinned] = useState<string[]>([]);
+  const [prefill, setPrefill] = useState<{ text: string; n: number } | null>(null);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [preferences, setPreferences] = useState({
@@ -364,6 +368,16 @@ export default function ChatPage() {
     window.addEventListener('focus', loadPool);
     return () => { alive = false; window.clearInterval(interval); window.removeEventListener('focus', loadPool); };
   }, [userId, tier, loading]);
+
+  useEffect(() => {
+    setPinned(loadPinned());
+    const off = onStoreHydrate(() => setPinned(loadPinned()));
+    return () => {
+      off();
+    };
+  }, []);
+  const pinChat = useCallback((id: string) => setPinned((cur) => togglePinned(cur, id)), []);
+  const fillComposer = useCallback((text: string) => setPrefill((cur) => ({ text, n: (cur?.n ?? 0) + 1 })), []);
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
   const messages = active?.messages ?? [];
@@ -803,6 +817,9 @@ export default function ChatPage() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         newChat();
+      } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        setSidebarCollapsed((v) => !v);
       }
     };
     window.addEventListener('keydown', onShortcut);
@@ -994,7 +1011,24 @@ export default function ChatPage() {
         activeId={activeId}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
         onNew={newChat}
+        onHome={() => {
+          setGodmode(false);
+          setAgent(false);
+          newChat();
+        }}
+        onShortcut={(kind) => {
+          setGodmode(false);
+          setAgent(false);
+          newChat();
+          fillComposer(`/${kind} `);
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
+        pinned={pinned}
+        onTogglePin={pinChat}
+        tier={tier}
         agentMode={godmode}
         onOpenTools={() => setToolsOpen(true)}
         onAgentMode={() => {
@@ -1100,6 +1134,7 @@ export default function ChatPage() {
                 modelName={aiName ?? current.name}
                 signedIn={!!user}
                 onLaunch={send}
+                onPrefill={fillComposer}
                 onAgent={() => {
                   if (!getModel(model).tools) setModel(DEFAULT_MODEL_ID);
                   setAgent(true);
@@ -1205,6 +1240,7 @@ export default function ChatPage() {
           poolRemaining={modelPool?.remaining}
           poolLimit={modelPool?.limit}
           enterToSend={preferences.enterToSend}
+          prefill={prefill}
         />
       </section>
     </div>
