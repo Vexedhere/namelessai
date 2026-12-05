@@ -247,6 +247,18 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
+    const applyPreferences = (event: Event) => {
+      const prefs = (event as CustomEvent<{ voiceRate?: number; voiceVolume?: number }>).detail;
+      const speaker = voiceRef.current?.speaker?.();
+      if (!speaker || !prefs) return;
+      if (typeof prefs.voiceRate === 'number') speaker.rate = Math.max(0.7, Math.min(1.3, prefs.voiceRate / 100));
+      if (typeof prefs.voiceVolume === 'number') speaker.volume = Math.max(0, Math.min(1, prefs.voiceVolume / 100));
+    };
+    window.addEventListener('nameless-preferences', applyPreferences);
+    return () => window.removeEventListener('nameless-preferences', applyPreferences);
+  }, []);
+
+  useEffect(() => {
     if (!authReady) return;
     let cancelled = false;
     abortRef.current?.abort();
