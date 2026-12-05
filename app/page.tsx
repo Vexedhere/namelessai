@@ -971,7 +971,7 @@ export default function ChatPage() {
               <span className="flex-1 leading-snug">
                 <b>You’re not signed in, so your chats aren’t saved.</b> They’ll disappear when you refresh or close this page.
               </span>
-              <SpecularButton size="sm" radius={9} tint="#fbbf24" tintOpacity={0.16} textColor="#fde68a" lineColor="#fbbf24" baseColor="#92400e" intensity={0.7} idleIntensity={0.12} glow={0.6} onClick={() => setAuthOpen(true)}>Sign in to save</SpecularButton>
+              <SpecularButton size="sm" radius={9} tint="#fbbf24" tintOpacity={0.16} textColor="#fde68a" lineColor="#fbbf24" baseColor="#92400e" intensity={0.7} idleIntensity={0.12} glow={0.6} style={{}} onClick={() => setAuthOpen(true)}>Sign in to save</SpecularButton>
               <button onClick={() => setGuestNote(false)} aria-label="Dismiss" className="shrink-0 text-amber-200/70 transition hover:text-white">✕</button>
             </div>
           </div>
