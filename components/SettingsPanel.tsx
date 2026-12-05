@@ -62,10 +62,12 @@ const STORAGE_KEY = 'namelessai:workspace-preferences:v1';
 
 export function SettingsPanel(p: Props) {
  const [prefs,setPrefs] = useState<Prefs>(DEFAULTS);
+ const [ready,setReady] = useState(false);
  const [section,setSection] = useState('Appearance');
  const [query,setQuery] = useState('');
- useEffect(()=>{try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)setPrefs(v=>({...v,...JSON.parse(raw)}));}catch{}},[]);
+ useEffect(()=>{try{const raw=localStorage.getItem(STORAGE_KEY);if(raw)setPrefs(v=>({...v,...JSON.parse(raw)}));}catch{}finally{setReady(true);}},[]);
  useEffect(()=>{
+  if(!ready)return;
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(prefs));}catch{}
   const root=document.documentElement;
   root.dataset.density=prefs.compact?'compact':'comfortable';
@@ -74,7 +76,7 @@ export function SettingsPanel(p: Props) {
   root.dataset.text=prefs.largerText?'large':'normal';
   root.dataset.focus=prefs.focusMode?'on':'off';
   window.dispatchEvent(new CustomEvent('nameless-preferences',{detail:prefs}));
- },[prefs]);
+ },[prefs,ready]);
  const update=<K extends keyof Prefs>(key:K,value:Prefs[K])=>setPrefs(s=>({...s,[key]:value}));
  const visible = useMemo(()=>GROUPS.find(g=>g.title===section)?.keys.filter(k=>LABELS[k].toLowerCase().includes(query.toLowerCase()))??[],[section,query]);
  if(!p.open)return null;
