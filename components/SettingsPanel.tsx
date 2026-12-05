@@ -73,6 +73,7 @@ export function SettingsPanel(p: Props) {
   root.dataset.contrast=prefs.highContrast?'high':'normal';
   root.dataset.text=prefs.largerText?'large':'normal';
   root.dataset.focus=prefs.focusMode?'on':'off';
+  window.dispatchEvent(new CustomEvent('nameless-preferences',{detail:prefs}));
  },[prefs]);
  const update=<K extends keyof Prefs>(key:K,value:Prefs[K])=>setPrefs(s=>({...s,[key]:value}));
  const visible = useMemo(()=>GROUPS.find(g=>g.title===section)?.keys.filter(k=>LABELS[k].toLowerCase().includes(query.toLowerCase()))??[],[section,query]);
