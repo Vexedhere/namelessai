@@ -1003,7 +1003,7 @@ export default function ChatPage() {
         </div>
         <UsageWidget turns={messages.filter((m) => m.role === 'user').length} />
         {voice.active && <div className="pointer-events-none fixed bottom-24 left-1/2 z-20 h-12 w-44 -translate-x-1/2 opacity-90"><Strands listening={voice.state === 'listening'} level={voice.state === 'speaking' ? 0.85 : voice.state === 'listening' ? 0.65 : 0.25} energy={voice.state === 'speaking' ? 0.85 : voice.state === 'listening' ? 0.65 : 0.25} speed={1.1} style={{}} /></div>}
-        <SwipeToast open={toastOpen} onClose={() => setToastOpen(false)} title="Response ready" description="NamelessAI has finished generating your reply." background="#17151f" color="#f5f3ff" fuseColor="#a78bfa" width={340} radius={14} duration={3600} fuse="bottom" pauseOnHover closeButton />
+        <SwipeToast open={toastOpen} onClose={() => setToastOpen(false)} icon="✓" onAction={() => {}} title="Response ready" description="NamelessAI has finished generating your reply." background="#17151f" color="#f5f3ff" fuseColor="#a78bfa" width={340} radius={14} duration={3600} fuse="bottom" pauseOnHover closeButton />
       </section>
     </div>
   );
