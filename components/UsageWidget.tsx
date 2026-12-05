@@ -22,7 +22,7 @@ export function UsageWidget({ turns, limit = 25 }: { turns: number; limit?: numb
       <p className="mt-3 text-[10px] leading-relaxed text-zinc-500">Local usage estimate. Your account's actual plan quota is controlled by the server.</p>
     </div>}
     <button onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-label="Open usage overview" className="flex items-center gap-2 rounded-full border border-white/10 bg-[#111118]/90 px-3 py-2 text-xs text-zinc-200 shadow-xl backdrop-blur-xl transition hover:border-violet-300/40 hover:bg-[#1b1925]">
-      <CometDial value={pct} min={0} max={100} unit="%" label="Daily message usage" size={34} thickness={3} accent="#b7a0ff" ink="#ffffff" cometReach={70} cometWidth={3} speed={40} />
+      <CometDial value={pct} min={0} max={100} unit="%" label="Daily message usage" size={34} thickness={3} accent="#b7a0ff" ink="#ffffff" cometReach={70} cometWidth={3} speed={40} onChange={() => {}} onChangeEnd={() => {}} />
       <span><b className="tabular-nums">{counts.day}/{limit}</b><span className="ml-1 text-zinc-500">today</span></span>
     </button>
   </div>;
