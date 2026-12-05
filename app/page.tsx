@@ -990,7 +990,7 @@ export default function ChatPage() {
             efforts={['Low', 'Medium', 'High', 'Extra', 'Max']}
             defaultEffort="Medium"
             busy={loading}
-            onSend={(text, meta) => { if (meta?.model?.key) setModel(meta.model.key); window.dispatchEvent(new Event('nameless-usage-increment')); send(text); }}
+            onSend={(text: string, meta: { model?: { key?: string }; effort?: string; attachments?: string[] }) => { if (meta?.model?.key) setModel(meta.model.key); window.dispatchEvent(new Event('nameless-usage-increment')); send(text); }}
             onStop={stop}
             background="#111116"
             color="#f4f4f5"
