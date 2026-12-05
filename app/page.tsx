@@ -17,6 +17,7 @@ import { MessageView } from '@/components/MessageView';
 import { ModelOrb, ModelPicker } from '@/components/ModelPicker';
 import { Sidebar } from '@/components/Sidebar';
 import { ThemeButton } from '@/components/ThemeButton';
+import { SettingsPanel } from '@/components/SettingsPanel';
 import { PersonaButton } from '@/components/PersonaButton';
 import { PERSONAS, PERSONA_IDS } from '@/lib/personas';
 import { setAppCommandHandler, setConfirmHandler, type AppCommand, type ConfirmRequest } from '@/lib/appBus';
@@ -25,7 +26,6 @@ import { NameAiModal } from '@/components/NameAiModal';
 import { cleanAiName, fetchAccount, pushData, pushSettings } from '@/lib/account';
 import { hydrateStore, resetStore, setStorePusher } from '@/lib/store';
 import { DEFAULT_THEME, applyTheme, getCurrentTheme } from '@/lib/theme';
-import { VoiceBar } from '@/components/VoiceBar';
 import { VoiceHUD } from '@/components/VoiceHUD';
 import { greetingFor, namedLine, parseSpokenName } from '@/lib/hud';
 import { APP_CODENAME, APP_VERSION_LABEL } from '@/lib/version';
@@ -77,6 +77,7 @@ export default function ChatPage() {
   const [toastOpen, setToastOpen] = useState(false);
   const wasLoading = useRef(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
@@ -789,6 +790,7 @@ export default function ChatPage() {
         onSignOut={signOut}
       />
       <DevicesPanel open={devicesOpen} onClose={() => setDevicesOpen(false)} />
+      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} theme={themeId} onTheme={(v) => applyTheme(v)} persona={persona} onPersona={changePersona} model={model} onModel={setModel} aiName={aiName} onRename={() => setNameOpen(true)} voiceLang={voiceLang} onVoiceLang={changeVoiceLang} agent={agent} onAgent={setAgent} onSignIn={() => setAuthOpen(true)} signedIn={!!user} />
       <AuthModal open={authOpen && !user} onClose={() => setAuthOpen(false)} />
       <NameAiModal
         open={nameOpen && authReady && !authOpen && !voice.active}
@@ -846,6 +848,7 @@ export default function ChatPage() {
             </button>
             <AlarmsButton />
             <ThemeButton />
+            <button onClick={() => setSettingsOpen(true)} aria-label="Open settings" title="Workspace settings" className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:border-violet-300/30 hover:bg-violet-400/10 hover:text-white"><span aria-hidden>⚙</span><span className="hidden sm:inline">Settings</span></button>
             <span className="hidden items-center gap-2 text-xs text-zinc-500 sm:flex">
               <span className={`h-1.5 w-1.5 rounded-full ${loading ? 'animate-pulse bg-amber-400' : 'bg-emerald-400'}`} />
               {loading ? <span className="inline-flex items-center gap-2"><LatticeLoader label="Thinking" status="working" pattern="orbit" cellSize={4} gap={1.5} fontSize={11} color="#c4b5fd" showTimer={false} glow glowColor="#a78bfa" elapsed={0} style={{}} />Generating…</span> : 'Ready'}
@@ -951,19 +954,6 @@ export default function ChatPage() {
           onInterrupt={voice.interrupt}
           onSend={(t) => utteranceRef.current(t)}
           getSpeaker={voice.speaker}
-        />
-        <VoiceBar
-          mode={voice.mode}
-          wakeName={wakeLabel}
-          onMode={(m) => voice.setMode(m)}
-          state={voice.state}
-          interim={voice.interim}
-          error={voice.error}
-          lang={voiceLang}
-          onLang={changeVoiceLang}
-          onStop={() => voice.stop()}
-          onInterrupt={voice.interrupt}
-          hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
         />
         {authReady && !user && guestNote && (
           <div className="mx-auto w-full max-w-3xl px-4 pb-2">
