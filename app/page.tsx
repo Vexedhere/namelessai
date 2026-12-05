@@ -848,7 +848,7 @@ export default function ChatPage() {
             <ThemeButton />
             <span className="hidden items-center gap-2 text-xs text-zinc-500 sm:flex">
               <span className={`h-1.5 w-1.5 rounded-full ${loading ? 'animate-pulse bg-amber-400' : 'bg-emerald-400'}`} />
-              {loading ? <span className="inline-flex items-center gap-2"><LatticeLoader label="Thinking" status="working" pattern="orbit" cellSize={4} gap={1.5} fontSize={11} color="#c4b5fd" showTimer={false} glow glowColor="#a78bfa" />Generating…</span> : 'Ready'}
+              {loading ? <span className="inline-flex items-center gap-2"><LatticeLoader label="Thinking" status="working" pattern="orbit" cellSize={4} gap={1.5} fontSize={11} color="#c4b5fd" showTimer={false} glow glowColor="#a78bfa" elapsed={0} style={{}} />Generating…</span> : 'Ready'}
             </span>
             {messages.length > 0 && (
               <button
