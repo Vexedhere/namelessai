@@ -1,8 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import multer from 'multer';
-import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import type {
   AgentStep,
   Conversation,
@@ -13,8 +11,8 @@ import type {
   UserSettings,
   VoiceLanguage,
   VoiceName,
-} from './src/types.ts';
-import { createAgentExecutionPlan, executeAgentStep } from './server/agentEngine.ts';
+} from '../src/types.ts';
+import { createAgentExecutionPlan, executeAgentStep } from './agentEngine.ts';
 import {
   ai,
   buildSystemInstruction,
@@ -25,8 +23,8 @@ import {
   resolveSafeGeminiModel,
   synthesizeSpeechWav,
   transcribeAudioBuffer,
-} from './server/gemini.ts';
-import { renderA4Pdf } from './server/pdfGenerator.ts';
+} from './gemini.ts';
+import { renderA4Pdf } from './pdfGenerator.ts';
 import {
   ALLOWED_UPLOAD_MIMES,
   MAX_UPLOAD_BYTES,
@@ -37,7 +35,7 @@ import {
   sanitizeFilename,
   securityHeadersMiddleware,
   type AuthedRequest,
-} from './server/security.ts';
+} from './security.ts';
 import {
   createLibraryFolder,
   deleteLibraryFolder,
@@ -51,7 +49,7 @@ import {
   saveUserSettings,
   updateLibraryItem,
   upsertUserConversation,
-} from './server/storage.ts';
+} from './storage.ts';
 import {
   createGmailDraft,
   readDriveFileContent,
@@ -60,9 +58,8 @@ import {
   searchGmailMessages,
   sendGmailMessage,
   uploadFileToDrive,
-} from './server/workspaceApi.ts';
+} from './workspaceApi.ts';
 
-const PORT = 3000;
 const app = express();
 
 app.disable('x-powered-by');
@@ -913,24 +910,7 @@ app.use(
   }
 );
 
-async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NamelessAI V5.3 running on http://localhost:${PORT}`);
-  });
-}
-
-startServer();
+// Express API application mounted by the Next.js catch-all route.
+export { app };
+export default app;
