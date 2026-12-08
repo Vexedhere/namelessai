@@ -404,6 +404,58 @@ async function publicHolidays(args: Record<string, unknown>) {
   }
 }
 
+async function googleDriveSearch(req: NextRequest, args: Record<string, unknown>) {
+  const user = await getServerUser(req);
+  if (!user) return json({ error: 'Sign in to access Google Drive.' }, 401);
+  try {
+    const token = await getGoogleAccessToken(user.id);
+    const query = clean(args.query, 120).trim().replace(/['\\\\]/g, '');
+    const params = new URLSearchParams({
+      pageSize: '20',
+      orderBy: 'modifiedTime desc',
+      fields: 'files(id,name,mimeType,modifiedTime,webViewLink,size)',
+      q: query ? "name contains '" + query + "' and trashed = false" : 'trashed = false',
+    });
+    const response = await fetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), {
+      headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(15000),
+    });
+    const data = await response.json();
+    if (!response.ok) return json({ error: data.error?.message || 'Google Drive search failed.' }, response.status);
+    const files = (data.files ?? []).map((f: {id:string;name:string;mimeType:string;modifiedTime?:string;webViewLink?:string;size?:string}) =>
+      ({ id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime, link: f.webViewLink, size: f.size }));
+    return json({ result: files.length ? files.map((f: {id:string;name:string;mimeType:string;link?:string}) => f.name + ' | ' + f.mimeType + ' | file ID: ' + f.id + (f.link ? ' | ' + f.link : '')).join('\\n') : 'No matching files found in Google Drive.', files });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : 'Google Drive search failed.' }, 400);
+  }
+}
+
+async function googleDriveRead(req: NextRequest, args: Record<string, unknown>) {
+  const user = await getServerUser(req);
+  if (!user) return json({ error: 'Sign in to access Google Drive.' }, 401);
+  const fileId = clean(args.file_id, 200).trim();
+  if (!/^[a-zA-Z0-9_-]{5,200}$/.test(fileId)) return json({ error: 'Invalid Drive file ID.' }, 400);
+  try {
+    const token = await getGoogleAccessToken(user.id);
+    const metadataResponse = await fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?fields=id,name,mimeType', {
+      headers: { Authorization: 'Bearer ' + token }, cache: 'no-store',
+    });
+    const metadata = await metadataResponse.json();
+    if (!metadataResponse.ok) return json({ error: metadata.error?.message || 'Could not access this Drive file.' }, metadataResponse.status);
+    const isGoogleDoc = typeof metadata.mimeType === 'string' && metadata.mimeType.startsWith('application/vnd.google-apps.');
+    const url = isGoogleDoc
+      ? 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '/export?mimeType=text/plain'
+      : 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media';
+    const fileResponse = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    if (!fileResponse.ok) return json({ error: 'Drive could not export or download this file as text. It may be a PDF, image or binary file.' }, fileResponse.status);
+    const mime = fileResponse.headers.get('content-type') || '';
+    if (!isGoogleDoc && !mime.startsWith('text/')) return json({ error: 'This file is not plain text. Use the Library upload/PDF workflow to process PDFs and images.' }, 415);
+    const text = (await fileResponse.text()).slice(0, 20000);
+    return json({ result: 'Drive file: ' + metadata.name + '\\n' + text, fileName: metadata.name });
+  } catch (error) {
+    return json({ error: error instanceof Error ? error.message : 'Google Drive read failed.' }, 400);
+  }
+}
+
 export async function POST(req: NextRequest) {
   let body: unknown;
   try {
@@ -414,6 +466,8 @@ export async function POST(req: NextRequest) {
   const { name, args } = (body ?? {}) as { name?: unknown; args?: unknown };
   const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {};
   if (name === 'send_email') return sendEmail(req, a);
+  if (name === 'google_drive_search') return googleDriveSearch(req, a);
+  if (name === 'google_drive_read') return googleDriveRead(req, a);
   if (name === 'get_weather') return getWeather(a);
   const lookupTools: Record<string, (x: Record<string, unknown>) => Promise<Response>> = {
     wikipedia_summary: wikipediaSummary,
