@@ -9,7 +9,7 @@ export type ToolDef = {
 };
 
 /** Tools that run on the server (need secrets, or a network the browser can't reach). */
-export const SERVER_TOOLS = new Set(['get_weather', 'wikipedia_summary', 'define_word', 'convert_currency', 'read_webpage', 'web_search', 'get_crypto_price', 'country_info', 'get_news', 'public_holidays']);
+export const SERVER_TOOLS = new Set(['google_drive_search', 'google_drive_read', 'get_weather', 'wikipedia_summary', 'define_word', 'convert_currency', 'read_webpage', 'web_search', 'get_crypto_price', 'country_info', 'get_news', 'public_holidays']);
 
 const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: 'string', description, ...extra });
 const num = (description: string, extra: Record<string, unknown> = {}) => ({ type: 'number', description, ...extra });
@@ -171,6 +171,22 @@ export const TOOL_DEFS: ToolDef[] = [
     },
   },
 
+  {
+    type: 'function',
+    function: {
+      name: 'google_drive_search',
+      description: 'Search the signed-in user’s connected Google Drive for files by name. Requires Google to be connected in Settings → Plugins. Returns file IDs, names, types and links.',
+      parameters: { type: 'object', properties: { query: str('Words in the file name to search for. Leave empty to list recent files.') }, additionalProperties: false },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'google_drive_read',
+      description: 'Read a text or Google Docs file from the signed-in user’s connected Google Drive. Use the file ID returned by google_drive_search. Do not claim to read binary files such as images or PDFs as text.',
+      parameters: { type: 'object', properties: { file_id: str('Exact Google Drive file ID from search results.') }, required: ['file_id'], additionalProperties: false },
+    },
+  },
   {
     type: 'function',
     function: {
