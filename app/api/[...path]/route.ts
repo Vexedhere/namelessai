@@ -102,7 +102,8 @@ async function dispatch(request: NextRequest) {
   }
 
   const noBody = request.method === "HEAD" || [204, 304].includes(outgoing.statusCode);
-  const responseBody = noBody ? null : new Uint8Array(Buffer.concat(outgoing.chunks));
+  const output = Buffer.concat(outgoing.chunks);
+  const responseBody = noBody ? null : output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength) as ArrayBuffer;
   return new NextResponse(responseBody, { status: outgoing.statusCode, headers: responseHeaders });
 }
 
