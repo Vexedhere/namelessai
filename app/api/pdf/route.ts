@@ -22,10 +22,10 @@ const PDF_FONTS = {
 };
 
 function writePdfText(doc: PDFKit.PDFDocument, value: string, options: any = {}, bold = false) {
-  const parts = String(value).split(/([\\u0C00-\\u0C7F]+)/g).filter(Boolean);
+  const parts = String(value).split(/([\u0C00-\u0C7F]+)/g).filter(Boolean);
   if (!parts.length) return;
   parts.forEach((part, index) => {
-    const isTelugu = /[\\u0C00-\\u0C7F]/.test(part);
+    const isTelugu = /[\u0C00-\u0C7F]/.test(part);
     const preferred = isTelugu ? (bold ? PDF_FONTS.teluguBold : PDF_FONTS.telugu) : (bold ? PDF_FONTS.latinBold : PDF_FONTS.latin);
     const fallback = bold ? 'Helvetica-Bold' : 'Helvetica';
     doc.font(existsSync(preferred) ? preferred : fallback).text(part, {
