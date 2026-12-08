@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, memo, useState, type ReactNode } from 'react';
-import { CheckIcon, CopyIcon } from './Icons';
+import { Icon } from './ds/Icon';
 
 /**
  * Small, dependency-free, XSS-safe Markdown renderer (no dangerouslySetInnerHTML).
@@ -21,19 +21,16 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
     }
   };
   return (
-    <div className="my-4 overflow-hidden rounded-xl border border-white/10 bg-[#05070a]/80">
-      <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.03] px-4 py-2 text-[11px] text-zinc-400">
-        <span className="font-mono uppercase tracking-wider">{lang || 'code'}</span>
-        <button
-          onClick={copy}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition hover:bg-white/10 hover:text-white"
-        >
-          {copied ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
-          {copied ? 'Copied' : 'Copy'}
+    <div className="ds-code">
+      <div className="ds-code-head">
+        <span>{lang || 'code'}</span>
+        <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={copy} aria-label="Copy code">
+          <Icon name={copied ? 'check' : 'copy'} size={14} />
+          {copied ? 'Copied' : 'Copy code'}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 text-[13px] leading-relaxed">
-        <code className="font-mono text-zinc-200">{code}</code>
+      <pre>
+        <code>{code}</code>
       </pre>
     </div>
   );
@@ -51,13 +48,13 @@ function renderInline(text: string): ReactNode[] {
     if (!part) return null;
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
-        <code key={i} className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-cyan-200">
+        <code key={i} className="ds-inline-code">
           {part.slice(1, -1)}
         </code>
       );
     }
     if ((part.startsWith('**') && part.endsWith('**')) || (part.startsWith('__') && part.endsWith('__'))) {
-      if (part.length > 4) return <strong key={i} className="font-semibold text-white">{renderInline(part.slice(2, -2))}</strong>;
+      if (part.length > 4) return <strong key={i}>{renderInline(part.slice(2, -2))}</strong>;
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
       return <em key={i}>{renderInline(part.slice(1, -1))}</em>;
@@ -67,7 +64,7 @@ function renderInline(text: string): ReactNode[] {
       const href = safeHref(link[2]);
       if (href) {
         return (
-          <a key={i} href={href} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline decoration-cyan-300/30 underline-offset-2 hover:decoration-cyan-300">
+          <a key={i} href={href} target="_blank" rel="noopener noreferrer">
             {link[1]}
           </a>
         );
@@ -101,12 +98,7 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
     const h = line.match(/^(#{1,4})\s+(.*)$/);
     if (h) {
       const level = h[1].length;
-      const cls = [
-        'mt-6 mb-2 text-xl font-semibold text-white',
-        'mt-5 mb-2 text-lg font-semibold text-white',
-        'mt-4 mb-1.5 text-base font-semibold text-white',
-        'mt-3 mb-1 text-sm font-semibold uppercase tracking-wide text-zinc-300',
-      ][level - 1];
+      const cls = `ds-h ds-h${level}`;
       out.push(<div key={key()} role="heading" aria-level={level} className={cls}>{renderInline(h[2])}</div>);
       i++;
       continue;
@@ -114,7 +106,7 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
 
     // Horizontal rule
     if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) {
-      out.push(<hr key={key()} className="my-5 border-white/10" />);
+      out.push(<hr key={key()} />);
       i++;
       continue;
     }
@@ -129,15 +121,15 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
         i++;
       }
       out.push(
-        <div key={key()} className="my-4 overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-white/[0.04] text-zinc-300">
-              <tr>{head.map((c, ci) => <th key={ci} className="px-4 py-2.5 font-medium">{renderInline(c)}</th>)}</tr>
+        <div key={key()} className="ds-table-wrap">
+          <table>
+            <thead>
+              <tr>{head.map((c, ci) => <th key={ci}>{renderInline(c)}</th>)}</tr>
             </thead>
             <tbody>
               {rows.map((r, ri) => (
-                <tr key={ri} className="border-t border-white/[0.07]">
-                  {r.map((c, ci) => <td key={ci} className="px-4 py-2.5 align-top text-zinc-300">{renderInline(c)}</td>)}
+                <tr key={ri}>
+                  {r.map((c, ci) => <td key={ci}>{renderInline(c)}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -155,7 +147,7 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
         i++;
       }
       out.push(
-        <blockquote key={key()} className="my-4 border-l-2 border-cyan-400/50 pl-4 text-zinc-400">
+        <blockquote key={key()}>
           {renderBlocks(buf.join('\n'), key())}
         </blockquote>,
       );
@@ -179,8 +171,8 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
       }
       const Tag = ordered ? 'ol' : 'ul';
       out.push(
-        <Tag key={key()} className={`my-3 space-y-1.5 pl-6 ${ordered ? 'list-decimal' : 'list-disc'} marker:text-cyan-400/70`}>
-          {items.map((it, ii) => <li key={ii} className="pl-1">{renderInline(it)}</li>)}
+        <Tag key={key()}>
+          {items.map((it, ii) => <li key={ii}>{renderInline(it)}</li>)}
         </Tag>,
       );
       continue;
@@ -204,7 +196,7 @@ function renderBlocks(src: string, keyPrefix: string): ReactNode[] {
       i++;
     }
     out.push(
-      <p key={key()} className="my-3 first:mt-0 last:mb-0">
+      <p key={key()}>
         {buf.map((l, bi) => (
           <Fragment key={bi}>
             {bi > 0 && <br />}
@@ -231,7 +223,7 @@ function MarkdownImpl({ text }: { text: string }) {
     if (m[0].length === 0) fence.lastIndex++;
   }
   if (last < text.length) segments.push(...renderBlocks(text.slice(last), `t${n++}`));
-  return <div className="break-words">{segments}</div>;
+  return <>{segments}</>;
 }
 
 export const Markdown = memo(MarkdownImpl);

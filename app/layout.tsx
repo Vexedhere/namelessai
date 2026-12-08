@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono, Michroma } from 'next/font/google';
 import './globals.css';
+import './ds.css';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 
 const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -10,7 +11,7 @@ const hud = Michroma({ subsets: ['latin'], weight: '400', variable: '--font-hud'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://app.namlesslabs.in.net'),
-  title: 'NamelessAI | AI workspace by Nameless Labs',
+  title: 'NamelessAI | Your Intelligence Workspace',
   description: 'Think, research, code, analyse files, and work through multi-step tasks in one AI workspace. Explore chat, agent workflows, and built-in tools.',
   applicationName: 'NamelessAI',
   openGraph: {
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
-      <body className="font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-100">{children}</body>
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }

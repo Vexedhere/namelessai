@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlarmRinger, AlarmsButton } from '@/components/AlarmRinger';
+import { AlarmRinger } from '@/components/AlarmRinger';
 import { AuthModal } from '@/components/AuthModal';
 import { Composer } from '@/components/Composer';
 import { CommandDashboard } from '@/components/CommandDashboard';
@@ -10,12 +10,12 @@ import { ToolsHub } from '@/components/ToolsHub';
 import { EmailConfirm, type PendingEmail } from '@/components/EmailConfirm';
 import { ActionConfirm, type PendingConfirm } from '@/components/ActionConfirm';
 import { DevicesPanel } from '@/components/DevicesPanel';
-import { DownloadIcon, LaptopIcon, MenuIcon, PlusIcon, WrenchIcon } from '@/components/Icons';
+import { Icon } from '@/components/ds/Icon';
+import { TopBar } from '@/components/TopBar';
+import { SettingsDialog } from '@/components/SettingsDialog';
+import { UpdatesDrawer } from '@/components/UpdatesDrawer';
 import { MessageView } from '@/components/MessageView';
-import { ModelOrb, ModelPicker } from '@/components/ModelPicker';
 import { Sidebar } from '@/components/Sidebar';
-import { ThemeButton } from '@/components/ThemeButton';
-import { PersonaButton } from '@/components/PersonaButton';
 import { PERSONAS, PERSONA_IDS } from '@/lib/personas';
 import { setAppCommandHandler, setConfirmHandler, type AppCommand, type ConfirmRequest } from '@/lib/appBus';
 import { wakeWordsFor } from '@/lib/wake';
@@ -27,7 +27,6 @@ import { DEFAULT_THEME, applyTheme, getCurrentTheme } from '@/lib/theme';
 import { VoiceBar } from '@/components/VoiceBar';
 import { VoiceHUD } from '@/components/VoiceHUD';
 import { greetingFor, namedLine, parseSpokenName } from '@/lib/hud';
-import { APP_CODENAME, APP_VERSION_LABEL } from '@/lib/version';
 import { DEFAULT_MODEL_ID, MODELS, getModel } from '@/lib/models';
 import { deleteCloudChat, fetchCloudChats, pushCloudChats } from '@/lib/cloud';
 import { getSupabase } from '@/lib/supabase';
@@ -568,10 +567,12 @@ export default function ChatPage() {
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, activeId]);
 
+  const [scrolled, setScrolled] = useState(false);
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setScrolled(el.scrollTop > 6);
   };
 
   // ---- chat helpers -----------------------------------------------------
@@ -1000,27 +1001,62 @@ export default function ChatPage() {
 
   if (accessBlocked) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas px-6 text-zinc-100">
-        <section className="w-full max-w-md rounded-2xl border border-white/10 bg-black/30 p-8 text-center shadow-2xl">
-          <div className="mb-4 text-3xl">⛔</div>
-          <h1 className="text-xl font-semibold">Nameless Labs access restricted</h1>
-          <p className="mt-3 text-sm leading-6 text-zinc-400">{accessBlocked}</p>
-          <button className="mt-6 rounded-xl bg-white/10 px-5 py-2 text-sm hover:bg-white/15" onClick={() => location.reload()}>Try again</button>
-        </section>
+      <main className="ds-blocked">
+        <div>
+          <span className="ds-logo" aria-hidden style={{ margin: '0 auto' }}><Icon name="lock" size={20} /></span>
+          <h1>Nameless Labs access restricted</h1>
+          <p>{accessBlocked}</p>
+          <button type="button" className="ds-btn ds-btn-primary" onClick={() => location.reload()}>Try again</button>
+        </div>
       </main>
     );
   }
 
+  const enterAgent = () => {
+    if (!getModel(model).tools) setModel(DEFAULT_MODEL_ID);
+    setAgent(true);
+    setGodmode(true);
+    setControlsOpen(false);
+  };
+  const leaveAgent = () => {
+    setGodmode(false);
+    setAgent(false);
+    setControlsOpen(false);
+  };
+  const heroMode = messages.length === 0;
+  const composerEl = (
+    <Composer
+      variant={heroMode ? 'hero' : 'dock'}
+      loading={loading || uploading}
+      placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? current.name}…`}
+      onSend={send}
+      onStop={stop}
+      onVoice={voice.supported ? () => (voice.active ? voice.stop() : startVoice()) : undefined}
+      voiceActive={voice.active}
+      onHandsFree={voice.supported ? toggleHandsFree : undefined}
+      handsFree={voice.handsFree}
+      model={model}
+      onModelChange={setModel}
+      tier={tier}
+      poolRemaining={modelPool?.remaining}
+      poolLimit={modelPool?.limit}
+      enterToSend={preferences.enterToSend}
+      prefill={prefill}
+      onPrefillConsumed={() => setPrefill(null)}
+    />
+  );
+
   return (
-    <div data-density={preferences.density} data-text-size={preferences.textSize} data-content-width={preferences.contentWidth} data-code-wrap={preferences.codeWrap ? "on" : "off"} data-motion={preferences.animations ? "on" : "off"} data-dev-mode={preferences.developerMode ? "on" : "off"} className="nl-app-shell relative flex h-[100dvh] overflow-hidden bg-canvas text-zinc-100 transition-colors duration-500">
+    <div
+      data-density={preferences.density}
+      data-text-size={preferences.textSize}
+      data-content-width={preferences.contentWidth}
+      data-code-wrap={preferences.codeWrap ? 'on' : 'off'}
+      data-motion={preferences.animations ? 'on' : 'off'}
+      data-dev-mode={preferences.developerMode ? 'on' : 'off'}
+      className="ds-app"
+    >
       <AlarmRinger />
-      {/* Quiet, high-contrast workspace atmosphere */}
-      <div aria-hidden className="workspace-atmosphere pointer-events-none absolute inset-0">
-        <div className="workspace-glow workspace-glow-a" />
-        <div className="workspace-glow workspace-glow-b" />
-        <div className="workspace-grid" />
-        <div className="workspace-grain" />
-      </div>
 
       <Sidebar
         chats={chats}
@@ -1032,13 +1068,11 @@ export default function ChatPage() {
         onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
         onNew={newChat}
         onHome={() => {
-          setGodmode(false);
-          setAgent(false);
+          leaveAgent();
           newChat();
         }}
         onShortcut={(kind) => {
-          setGodmode(false);
-          setAgent(false);
+          leaveAgent();
           newChat();
           fillComposer(`/${kind} `);
         }}
@@ -1048,12 +1082,7 @@ export default function ChatPage() {
         tier={tier}
         agentMode={godmode}
         onOpenTools={() => setToolsOpen(true)}
-        onAgentMode={() => {
-          const selected = getModel(model);
-          if (!selected.tools) setModel(DEFAULT_MODEL_ID);
-          setAgent(true);
-          setGodmode(true);
-        }}
+        onAgentMode={enterAgent}
         onSelect={selectChat}
         onDelete={deleteChat}
         profile={profile}
@@ -1062,46 +1091,32 @@ export default function ChatPage() {
         onSignIn={() => setAuthOpen(true)}
         onSignOut={signOut}
       />
-      {updatesOpen && <div className="fixed inset-0 z-[90] flex justify-end bg-black/60 backdrop-blur-sm" onMouseDown={(e) => {if(e.target===e.currentTarget)setUpdatesOpen(false);}}>
-        <section role="dialog" aria-modal="true" aria-label="Nameless Labs updates" className="h-full w-full max-w-md overflow-y-auto border-l border-white/10 bg-[#101310] p-6 shadow-2xl">
-          <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-bold tracking-[.2em] text-orange-300">NAMELESS LABS / BULLETIN</p><h2 className="mt-2 text-2xl font-semibold text-stone-100">The latest.</h2><p className="mt-1 text-xs text-stone-500">Product news, features and service notices.</p></div><button onClick={()=>setUpdatesOpen(false)} className="rounded-lg border border-white/10 px-3 py-2 text-stone-400">✕</button></div>
-          <div className="mt-7 space-y-3">{announcements.length ? announcements.map(item=><article key={item.id} className="rounded-xl border border-white/10 bg-white/[.025] p-4"><div className="flex justify-between gap-3"><span className="text-[9px] font-bold tracking-[.16em] text-orange-300">{item.category}</span><time className="text-[10px] text-stone-500">{new Date(item.created_at).toLocaleDateString()}</time></div><h3 className="mt-3 text-base font-semibold text-stone-100">{item.title}</h3><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-stone-400">{item.body}</p></article>) : <div className="rounded-xl border border-dashed border-white/10 p-8 text-center text-sm text-stone-500">No announcements yet. Check back soon.</div>}</div>
-          <p className="mt-8 border-t border-white/10 pt-4 text-[10px] tracking-widest text-stone-600">MADE WITH INTENTION · NAMELESS LABS</p>
-        </section>
-      </div>}
+
+      <UpdatesDrawer open={updatesOpen} items={announcements} onClose={() => setUpdatesOpen(false)} />
       <DevicesPanel open={devicesOpen} onClose={() => setDevicesOpen(false)} />
       {toolsOpen && <ToolsHub onClose={() => setToolsOpen(false)} onRun={(prompt) => { setToolsOpen(false); send(prompt); }} />}
       <AuthModal open={authOpen && !user} onClose={() => setAuthOpen(false)} />
-      {settingsOpen && <div className="nl-settings-overlay" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setSettingsOpen(false); }}>
-        <section className="nl-settings-window" role="dialog" aria-modal="true" aria-labelledby="nl-settings-title">
-          <header className="nl-settings-head"><div><span className="nl-settings-kicker">WORKSPACE CONTROL CENTER</span><h2 id="nl-settings-title">Make it yours.</h2><p>Fine-tune how NamelessAI looks, feels and works.</p></div><button className="nl-icon-btn" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></header>
-          <div className="nl-settings-scroll">
-            <section className="nl-settings-section"><div className="nl-settings-section-title"><span>◉</span><div><b>Identity &amp; intelligence</b><small>Your assistant and thinking style</small></div></div>
-              <div className="nl-settings-row"><div><b>Assistant identity</b><small>Change its name and avatar</small></div><button className="nl-settings-action" onClick={() => { setSettingsOpen(false); setNameOpen(true); }}>Customize <span>↗</span></button></div>
-              <div className="nl-settings-row"><div><b>Default model</b><small>Engine used for new chats</small></div><div className="nl-settings-control"><ModelPicker value={model} onChange={setModel} disabled={loading} tier={tier} /></div></div>
-              <div className="nl-settings-row"><div><b>Personality</b><small>How your assistant responds</small></div><div className="nl-settings-control"><PersonaButton value={persona} onChange={changePersona} disabled={loading} /></div></div>
-              <div className="nl-settings-row"><div><b>Voice language</b><small>Speech recognition and voice output</small></div><select className="nl-settings-select" value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)}>{['en-IN','en-US','en-GB','te-IN','hi-IN','ta-IN','kn-IN','ml-IN'].map(x => <option key={x} value={x}>{({ 'en-IN':'English (India)','en-US':'English (US)','en-GB':'English (UK)','te-IN':'Telugu','hi-IN':'Hindi','ta-IN':'Tamil','kn-IN':'Kannada','ml-IN':'Malayalam' } as Record<string,string>)[x]}</option>)}</select></div>
-            </section>
-            <section className="nl-settings-section"><div className="nl-settings-section-title"><span>✎</span><div><b>Custom instructions</b><small>Standing preferences applied to every chat</small></div></div>
-              <div className="nl-settings-row" style={{ display: 'block' }}><textarea value={preferences.customInstructions} maxLength={1500} rows={4} onChange={(e) => setPreferences((v) => ({ ...v, customInstructions: e.target.value }))} placeholder="e.g. I'm a backend developer. Be concise, prefer TypeScript, and show code before explanation." aria-label="Custom instructions" className="scroll-thin w-full resize-y rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-white placeholder-zinc-600 outline-none transition focus:border-cyan-400/50" /><small className="mt-1 block text-right text-[11px] text-zinc-500">{preferences.customInstructions.length} / 1500 · {user ? 'saved to your account' : 'kept for this tab only'}</small></div>
-            </section>
-            <section className="nl-settings-section"><div className="nl-settings-section-title"><span>◐</span><div><b>Appearance &amp; layout</b><small>Shape your workspace</small></div></div>
-              <div className="nl-settings-row"><div><b>Theme &amp; mood</b><small>Switch instantly, no reload</small></div><ThemeButton /></div>
-              <div className="nl-settings-row"><div><b>Interface density</b><small>Choose your working rhythm</small></div><div className="nl-segment">{(['comfortable','compact'] as const).map(x=><button key={x} onClick={()=>setPreferences(v=>({...v,density:x}))} className={preferences.density===x?'selected':''}>{x==='comfortable'?'Comfort':'Compact'}</button>)}</div></div>
-              <div className="nl-settings-row"><div><b>Text size</b><small>Adjust reading comfort</small></div><div className="nl-segment">{(['small','normal','large'] as const).map(x=><button key={x} onClick={()=>setPreferences(v=>({...v,textSize:x}))} className={preferences.textSize===x?'selected':''}>{x[0].toUpperCase()+x.slice(1)}</button>)}</div></div>
-              <div className="nl-settings-row"><div><b>Chat width</b><small>More room for code and long answers</small></div><div className="nl-segment">{(['standard','wide','full'] as const).map(x=><button key={x} onClick={()=>setPreferences(v=>({...v,contentWidth:x}))} className={preferences.contentWidth===x?'selected':''}>{x[0].toUpperCase()+x.slice(1)}</button>)}</div></div>
-              <div className="nl-settings-row"><div><b>Motion effects</b><small>Subtle transitions and ambient movement</small></div><button className={preferences.animations?'nl-toggle on':'nl-toggle'} role="switch" aria-checked={preferences.animations} onClick={()=>setPreferences(v=>({...v,animations:!v.animations}))}><i /></button></div>
-            </section>
-            <section className="nl-settings-section"><div className="nl-settings-section-title"><span>⌘</span><div><b>Developer experience</b><small>Controls for building and debugging</small></div></div>
-              <div className="nl-settings-row"><div><b>Developer workspace</b><small>Prioritize code tools and build actions</small></div><button className={preferences.developerMode?'nl-toggle on':'nl-toggle'} role="switch" aria-checked={preferences.developerMode} onClick={()=>setPreferences(v=>({...v,developerMode:!v.developerMode}))}><i /></button></div>
-              <div className="nl-settings-row"><div><b>Wrap long code lines</b><small>Keep code inside the message width</small></div><button className={preferences.codeWrap?'nl-toggle on':'nl-toggle'} role="switch" aria-checked={preferences.codeWrap} onClick={()=>setPreferences(v=>({...v,codeWrap:!v.codeWrap}))}><i /></button></div>
-              <div className="nl-settings-row"><div><b>Send with Enter</b><small>Use Shift + Enter for a new line</small></div><button className={preferences.enterToSend?'nl-toggle on':'nl-toggle'} role="switch" aria-checked={preferences.enterToSend} onClick={()=>setPreferences(v=>({...v,enterToSend:!v.enterToSend}))}><i /></button></div>
-              <div className="nl-settings-row"><div><b>Show helpful tips</b><small>Display shortcuts and workflow hints</small></div><button className={preferences.showTips?'nl-toggle on':'nl-toggle'} role="switch" aria-checked={preferences.showTips} onClick={()=>setPreferences(v=>({...v,showTips:!v.showTips}))}><i /></button></div>
-            </section>
-          </div>
-          <footer className="nl-settings-foot"><span>{user ? '✓ Preferences sync to your account' : 'Preferences saved for this tab'}</span><button onClick={() => setSettingsOpen(false)}>Done <span>↗</span></button></footer>
-        </section>
-      </div>}
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        aiName={aiName}
+        model={model}
+        onModel={setModel}
+        modelLocked={loading}
+        tier={tier}
+        persona={persona}
+        onPersona={changePersona}
+        voiceLang={voiceLang}
+        onVoiceLang={setVoiceLang}
+        preferences={preferences}
+        setPreferences={setPreferences}
+        profile={profile}
+        signedIn={!!user}
+        sync={sync}
+        onEditIdentity={() => { setSettingsOpen(false); setNameOpen(true); }}
+        onSignIn={() => setAuthOpen(true)}
+        onSignOut={signOut}
+      />
       <NameAiModal
         open={nameOpen && authReady && !authOpen && !voice.active}
         initial={aiName}
@@ -1111,158 +1126,142 @@ export default function ChatPage() {
         onClose={aiName ? () => setNameOpen(false) : undefined}
       />
 
-      <section className="workspace-main relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="nl-commandbar">
-          <div className="nl-commandbar-left">
-            <button onClick={() => setSidebarOpen(true)} aria-label="Open sidebar" className="nl-icon-btn md:hidden"><MenuIcon /></button>
-            <button onClick={newChat} className="nl-brand" aria-label="New NamelessAI chat"><span className="nl-brand-mark">N</span><span className="hidden sm:block">NAMELESS<span>LABS</span></span></button>
-            <span className="nl-bar-divider hidden sm:block" />
-            <button type="button" onClick={() => setNameOpen(true)} className="nl-assistant-chip" title="Customize your assistant">
-              <span className="nl-assistant-glyph">{({sparkles:'✦',bot:'◈',brain:'✺',rocket:'↗',cat:'◡',orbit:'◎',sun:'☼',moon:'☾',leaf:'❋',zap:'ϟ',flame:'♨',heart:'♡'} as Record<string,string>)[aiAvatar] || '✦'}</span>
-              <span className="nl-assistant-copy"><b>{aiName || 'Nameless AI'}</b><small>PERSONAL WORKSPACE</small></span><span className="nl-chip-edit">⌄</span>
-            </button>
-          </div>
-          <nav className="nl-mode-dock" aria-label="Workspace mode">
-            <button type="button" onClick={() => { setGodmode(false); setAgent(false); setControlsOpen(false); }} aria-pressed={!godmode} className={!godmode ? 'nl-mode-btn active' : 'nl-mode-btn'}><span>✳</span> Chat</button>
-            <button type="button" onClick={() => { if (!getModel(model).tools) setModel(DEFAULT_MODEL_ID); setAgent(true); setGodmode(true); setControlsOpen(false); }} aria-pressed={godmode} className={godmode ? 'nl-mode-btn active agent' : 'nl-mode-btn'}><span>⌘</span> Agent</button>
-            <button type="button" onClick={() => setToolsOpen(true)} className="nl-mode-btn nl-build-btn"><span>⌘</span> Build</button>
-          </nav>
-          <div className="nl-commandbar-right">
-            <div className={loading ? 'nl-status busy' : 'nl-status'}><i /> <span>{loading ? (godmode ? 'RUNNING' : 'THINKING') : 'READY'}</span></div>
-            <button onClick={openUpdates} aria-label="Updates" title="Product updates" className="nl-icon-btn relative">◈{updatesUnread > 0 && <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">{updatesUnread > 9 ? '9+' : updatesUnread}</span>}</button>
-            <button onClick={() => setDevicesOpen(true)} aria-label="Devices" title="Developer devices" className="nl-icon-btn hidden sm:grid"><LaptopIcon width={16} height={16} /></button>
-            <button onClick={() => setSettingsOpen(true)} aria-label="Settings" title="Workspace settings" className="nl-settings-btn"><span>⚙</span><b className="hidden sm:block">Settings</b></button>
-            {messages.length > 0 && <button onClick={exportChat} aria-label="Export chat as Markdown" title="Export conversation" className="nl-icon-btn hidden sm:grid"><DownloadIcon /></button>}
-            <button onClick={newChat} aria-label="New chat" title="New conversation" className="nl-new-btn"><PlusIcon /><span className="hidden sm:block">New</span></button>
-          </div>
-        </header>
+      <section className="ds-main">
+        <TopBar
+          title={active?.title ?? null}
+          assistantName={aiName}
+          godmode={godmode}
+          loading={loading}
+          scrolled={scrolled}
+          updatesUnread={updatesUnread}
+          canExport={messages.length > 0}
+          onMenu={() => setSidebarOpen(true)}
+          onChat={leaveAgent}
+          onAgent={enterAgent}
+          onEditAssistant={() => setNameOpen(true)}
+          onUpdates={openUpdates}
+          onDevices={() => setDevicesOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+          onExport={exportChat}
+          onNew={newChat}
+        />
 
-        {godmode && (
-          <div className="agent-run-strip">
-            <span className="agent-run-pulse" /><b>AGENT WORKSPACE</b><span>Tools enabled</span><span>Up to 20 execution steps</span>
-            <button onClick={() => { setGodmode(false); setAgent(false); }}>Return to AI</button>
-          </div>
-        )}
-        <div ref={scrollRef} onScroll={onScroll} className="scroll-thin flex-1 overflow-y-auto">
-          {messages.length === 0 ? (
-            godmode ? (
-              <AgentLaunchpad onLaunch={send} onVoice={voice.supported ? startVoice : undefined} />
-            ) : (
-              <CommandDashboard
-                chats={chats}
-                userName={profile?.name || undefined}
-                modelName={aiName ?? current.name}
-                signedIn={!!user}
-                onLaunch={send}
-                onPrefill={fillComposer}
-                onAgent={() => {
-                  if (!getModel(model).tools) setModel(DEFAULT_MODEL_ID);
-                  setAgent(true);
-                  setGodmode(true);
-                }}
-                onTools={() => setToolsOpen(true)}
-                onDevices={() => setDevicesOpen(true)}
-                onVoice={voice.supported ? startVoice : undefined}
-                onSelectChat={selectChat}
-              />
-            )
-          ) : (
-            <div className="mx-auto w-full max-w-4xl space-y-9 px-4 py-9 sm:px-6">
-              {longVoiceTranscript ? <p className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-center text-sm text-zinc-400">This voice conversation is lengthy. Its full transcript is available in the sidebar.</p> : messages.map((m, i) => (
-                <MessageView
-                  key={m.id}
-                  message={m}
-                  assistantName={aiName}
-                  streaming={loading && i === lastIndex && m.role === 'assistant'}
-                  canRegenerate={!loading && i === lastIndex && m.role === 'assistant'}
-                  onRegenerate={regenerate}
-                  onEdit={loading ? undefined : editMessage}
-                  continuation={i > 0 && messages[i - 1].role === 'assistant'}
+        <div className="ds-body" style={{ display: 'flex', flexDirection: 'column' }}>
+          {godmode && !heroMode && (
+            <div className="ds-runbar">
+              <span className="ds-runbar-pill"><i /> Agent workspace</span>
+              <span>Tools enabled · up to 20 steps per task</span>
+              <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={leaveAgent}>Return to chat</button>
+            </div>
+          )}
+
+          <div ref={scrollRef} onScroll={onScroll} className="ds-scroll" style={{ flex: 1, minHeight: 0 }}>
+            {heroMode ? (
+              godmode ? (
+                <AgentLaunchpad onLaunch={send} onVoice={voice.supported ? startVoice : undefined} composer={composerEl} />
+              ) : (
+                <CommandDashboard
+                  chats={chats}
+                  userName={profile?.name || undefined}
+                  modelName={aiName ?? current.name}
+                  signedIn={!!user}
+                  composer={composerEl}
+                  onLaunch={send}
+                  onPrefill={fillComposer}
+                  onAgent={enterAgent}
+                  onTools={() => setToolsOpen(true)}
+                  onDevices={() => setDevicesOpen(true)}
+                  onVoice={voice.supported ? startVoice : undefined}
+                  onSelectChat={selectChat}
                 />
-              ))}
+              )
+            ) : (
+              <div className="ds-col ds-thread">
+                {longVoiceTranscript ? (
+                  <p className="ds-notice" style={{ width: '100%' }}><span>This voice conversation is lengthy. Its full transcript is available in the sidebar.</span></p>
+                ) : (
+                  messages.map((m, i) => (
+                    <MessageView
+                      key={m.id}
+                      message={m}
+                      assistantName={aiName}
+                      streaming={loading && i === lastIndex && m.role === 'assistant'}
+                      canRegenerate={!loading && i === lastIndex && m.role === 'assistant'}
+                      onRegenerate={regenerate}
+                      onEdit={loading ? undefined : editMessage}
+                      continuation={i > 0 && messages[i - 1].role === 'assistant'}
+                    />
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {pendingEmail && (
+            <EmailConfirm
+              pending={pendingEmail}
+              signedIn={!!user}
+              voice={voice.active}
+              onChange={(draft) => setPendingEmail((p) => (p ? { ...p, draft } : p))}
+              onSend={sendPendingEmail}
+              onMailto={mailtoPendingEmail}
+              onCancel={cancelPendingEmail}
+            />
+          )}
+          {pendingConfirm && <ActionConfirm pending={pendingConfirm} voice={voice.active} onAllow={() => resolveConfirm(true)} onDeny={() => resolveConfirm(false)} />}
+
+          <VoiceHUD
+            open={voice.active}
+            state={voice.state}
+            mode={voice.mode}
+            interim={voice.interim}
+            aiName={aiName}
+            userName={profile?.name}
+            lang={voiceLang}
+            modelName={current.name}
+            actionsOn={agent && current.tools}
+            loading={loading}
+            userText={[...messages].reverse().find((m) => m.role === 'user')?.content ?? ''}
+            replyText={[...messages].reverse().find((m) => m.role === 'assistant')?.content ?? ''}
+            turns={messages.filter((m) => m.role === 'user').length}
+            hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
+            canSpeak={voice.canSpeak}
+            onSaveName={nameFromHud}
+            onMode={(m) => voice.setMode(m)}
+            onLang={changeVoiceLang}
+            onStop={() => voice.stop()}
+            onInterrupt={voice.interrupt}
+            onSend={(t) => utteranceRef.current(t)}
+            getSpeaker={voice.speaker}
+          />
+          <VoiceBar
+            mode={voice.mode}
+            wakeName={wakeLabel}
+            onMode={(m) => voice.setMode(m)}
+            state={voice.state}
+            interim={voice.interim}
+            error={voice.error}
+            lang={voiceLang}
+            onLang={changeVoiceLang}
+            onStop={() => voice.stop()}
+            onInterrupt={voice.interrupt}
+            hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
+          />
+
+          {authReady && !user && guestNote && messages.some((message) => message.role === 'assistant') && (
+            <div role="status" className="ds-notice">
+              <span><b>You’re not signed in, so your chats aren’t saved.</b> They’ll disappear when you refresh or close this page.</span>
+              <button type="button" className="ds-btn ds-btn-primary ds-btn-sm" onClick={() => setAuthOpen(true)}>Sign in to save</button>
+              <button type="button" className="ds-icon-btn" onClick={() => setGuestNote(false)} aria-label="Dismiss"><Icon name="x" size={16} /></button>
+            </div>
+          )}
+
+          {!heroMode && (
+            <div className="ds-composer-dock">
+              <div className="ds-col">{composerEl}</div>
             </div>
           )}
         </div>
-
-        {pendingEmail && (
-          <EmailConfirm
-            pending={pendingEmail}
-            signedIn={!!user}
-            voice={voice.active}
-            onChange={(draft) => setPendingEmail((p) => (p ? { ...p, draft } : p))}
-            onSend={sendPendingEmail}
-            onMailto={mailtoPendingEmail}
-            onCancel={cancelPendingEmail}
-          />
-        )}
-        {pendingConfirm && <ActionConfirm pending={pendingConfirm} voice={voice.active} onAllow={() => resolveConfirm(true)} onDeny={() => resolveConfirm(false)} />}
-        <VoiceHUD
-          open={voice.active}
-          state={voice.state}
-          mode={voice.mode}
-          interim={voice.interim}
-          aiName={aiName}
-          userName={profile?.name}
-          lang={voiceLang}
-          modelName={current.name}
-          actionsOn={agent && current.tools}
-          loading={loading}
-          userText={[...messages].reverse().find((m) => m.role === 'user')?.content ?? ''}
-          replyText={[...messages].reverse().find((m) => m.role === 'assistant')?.content ?? ''}
-          turns={messages.filter((m) => m.role === 'user').length}
-          hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
-          canSpeak={voice.canSpeak}
-          onSaveName={nameFromHud}
-          onMode={(m) => voice.setMode(m)}
-          onLang={changeVoiceLang}
-          onStop={() => voice.stop()}
-          onInterrupt={voice.interrupt}
-          onSend={(t) => utteranceRef.current(t)}
-          getSpeaker={voice.speaker}
-        />
-        <VoiceBar
-          mode={voice.mode}
-          wakeName={wakeLabel}
-          onMode={(m) => voice.setMode(m)}
-          state={voice.state}
-          interim={voice.interim}
-          error={voice.error}
-          lang={voiceLang}
-          onLang={changeVoiceLang}
-          onStop={() => voice.stop()}
-          onInterrupt={voice.interrupt}
-          hint={pendingEmail ? 'Say “send” to send it, or “cancel”' : pendingConfirm ? 'Say “yes” to allow it, or “no”' : undefined}
-        />
-        {authReady && !user && guestNote && messages.some((message) => message.role === 'assistant') && (
-          <div className="mx-auto w-full max-w-3xl px-4 pb-2">
-            <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-300/25 bg-amber-400/10 px-3.5 py-2 text-xs text-amber-100">
-              <span className="flex-1 leading-snug">
-                <b>You’re not signed in, so your chats aren’t saved.</b> They’ll disappear when you refresh or close this page.
-              </span>
-              <button onClick={() => setAuthOpen(true)} className="shrink-0 rounded-lg bg-amber-300/90 px-2.5 py-1 font-semibold text-black transition hover:bg-amber-200">
-                Sign in to save
-              </button>
-              <button onClick={() => setGuestNote(false)} aria-label="Dismiss" className="shrink-0 text-amber-200/70 transition hover:text-white">✕</button>
-            </div>
-          </div>
-        )}
-        <Composer
-          loading={loading || uploading}
-          placeholder={godmode ? 'Describe the outcome. Agent will plan and execute…' : `Message ${aiName ?? current.name}…`}
-          onSend={send}
-          onStop={stop}
-          onVoice={voice.supported ? () => (voice.active ? voice.stop() : startVoice()) : undefined}
-          voiceActive={voice.active}
-          onHandsFree={voice.supported ? toggleHandsFree : undefined}
-          handsFree={voice.handsFree}
-          model={model}
-          onModelChange={setModel}
-          tier={tier}
-          poolRemaining={modelPool?.remaining}
-          poolLimit={modelPool?.limit}
-          enterToSend={preferences.enterToSend}
-          prefill={prefill}
-        />
       </section>
     </div>
   );

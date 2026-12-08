@@ -2,12 +2,14 @@
 
 import { TOOL_LABELS } from '@/lib/toolDefs';
 import type { ToolCall } from '@/lib/types';
-import { AlertIcon, BellIcon, CheckIcon, MailIcon, WrenchIcon } from './Icons';
+import { Icon, type IconName } from './ds/Icon';
 
-function iconFor(name: string) {
-  if (name.includes('alarm') || name === 'set_timer') return BellIcon;
-  if (name.includes('email') || name.includes('contact')) return MailIcon;
-  return WrenchIcon;
+function iconFor(name: string): IconName {
+  if (name.includes('alarm') || name === 'set_timer') return 'bell';
+  if (name.includes('email') || name.includes('contact')) return 'message';
+  if (name.includes('search') || name.includes('wikipedia') || name.includes('news')) return 'search';
+  if (name.includes('webpage') || name.includes('website')) return 'globe';
+  return 'wrench';
 }
 
 function summarize(c: ToolCall): string {
@@ -37,28 +39,24 @@ function summarize(c: ToolCall): string {
 
 export function ToolChips({ calls }: { calls: ToolCall[] }) {
   return (
-    <div className="mt-2 space-y-1.5">
+    <div className="ds-tools" aria-label="Tool activity">
       {calls.map((c) => {
-        const Icon = iconFor(c.name);
         const bad = c.status === 'error';
         const live = c.status === 'running' || c.status === 'awaiting';
-        const detail = c.status === 'done' || bad || c.status === 'cancelled' ? c.result?.replace(/^Error: /, '') : summarize(c);
+        const done = c.status === 'done';
+        const detail = done || bad || c.status === 'cancelled' ? c.result?.replace(/^Error: /, '') : summarize(c);
+        const cls = bad ? 'is-error' : done ? 'is-done' : c.status === 'cancelled' ? 'is-cancelled' : live ? 'is-running' : '';
         return (
-          <div
-            key={c.id}
-            className={`flex items-start gap-2.5 rounded-2xl border px-3 py-2 text-xs ${
-              bad ? 'border-red-400/25 bg-red-500/[0.07] text-red-200' : c.status === 'cancelled' ? 'border-white/10 bg-white/[0.03] text-zinc-400' : 'border-cyan-300/15 bg-cyan-400/[0.05] text-zinc-300'
-            }`}
-          >
-            <span className={`mt-0.5 shrink-0 ${live ? 'animate-pulse text-cyan-300' : bad ? 'text-red-300' : 'text-emerald-300'}`}>
-              {bad ? <AlertIcon width={14} height={14} /> : c.status === 'done' ? <CheckIcon width={14} height={14} /> : <Icon width={14} height={14} />}
+          <div key={c.id} className={`ds-tool ${cls}`}>
+            <span className="ds-tool-ico">
+              <Icon name={bad ? 'alert' : done ? 'check' : iconFor(c.name)} size={15} />
             </span>
-            <div className="min-w-0">
-              <p className="font-medium text-zinc-200">
+            <div style={{ minWidth: 0 }}>
+              <b>
                 {TOOL_LABELS[c.name] ?? c.name}
-                {c.status === 'awaiting' && <span className="ml-2 font-normal text-amber-300">waiting for your OK</span>}
-              </p>
-              {detail && <p className="mt-0.5 line-clamp-3 whitespace-pre-line break-words text-zinc-400">{detail}</p>}
+                {c.status === 'awaiting' && <em>waiting for your OK</em>}
+              </b>
+              {detail && <p>{detail}</p>}
             </div>
           </div>
         );

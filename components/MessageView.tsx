@@ -3,7 +3,7 @@
 import { memo, useState } from 'react';
 import type { Message } from '@/lib/types';
 import { getModel } from '@/lib/models';
-import { AlertIcon, CheckIcon, CopyIcon, RefreshIcon } from './Icons';
+import { Icon } from './ds/Icon';
 import { Markdown } from './Markdown';
 import { ModelOrb } from './ModelPicker';
 import { ToolChips } from './ToolChips';
@@ -31,6 +31,16 @@ function MessageViewImpl({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
 
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
   if (message.role === 'user') {
     // Agent-mode turns store a long instruction wrapper in `content`; those are not editable here.
     const editable = !!onEdit && !message.content.startsWith('GODMODE');
@@ -42,8 +52,8 @@ function MessageViewImpl({
         onEdit?.(message.id, t);
       };
       return (
-        <div className="animate-rise flex justify-end">
-          <div className="w-full max-w-[85%] rounded-[22px] border border-cyan-400/40 bg-white/[0.04] p-3">
+        <div className="ds-msg-user">
+          <div className="ds-edit">
             <textarea
               autoFocus
               value={draft}
@@ -57,32 +67,28 @@ function MessageViewImpl({
               }}
               rows={Math.min(10, Math.max(2, draft.split('\n').length))}
               aria-label="Edit your message"
-              className="scroll-thin w-full resize-none bg-transparent px-2 py-1 text-[15px] leading-relaxed text-white outline-none"
             />
-            <div className="mt-2 flex items-center justify-end gap-2">
-              <span className="mr-auto pl-2 text-[11px] text-zinc-500">Replies after this message will be replaced · Ctrl/⌘ Enter to send</span>
-              <button onClick={() => setEditing(false)} className="rounded-xl px-3 py-1.5 text-xs text-zinc-300 transition hover:bg-white/10">Cancel</button>
-              <button onClick={save} disabled={!draft.trim()} className="rounded-xl bg-cyan-500 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-40">Save &amp; send</button>
+            <div className="ds-edit-bar">
+              <small>Replies after this message are replaced · Ctrl/⌘ Enter to send</small>
+              <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => setEditing(false)}>Cancel</button>
+              <button type="button" className="ds-btn ds-btn-primary ds-btn-sm" onClick={save} disabled={!draft.trim()}>Save &amp; send</button>
             </div>
           </div>
         </div>
       );
     }
     return (
-      <div className="animate-rise group flex flex-col items-end gap-1">
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[22px] rounded-br-md border border-cyan-400/20 bg-cyan-400/[0.09] px-5 py-3.5 text-[15px] leading-relaxed text-zinc-100 shadow-lg shadow-black/10">
-          {message.content}
-        </div>
+      <div className="ds-msg-user">
+        <div className="ds-bubble">{message.content}</div>
         {editable && (
-          <button
-            onClick={() => {
-              setDraft(message.content);
-              setEditing(true);
-            }}
-            className="rounded-lg px-2 py-1 text-xs text-zinc-500 opacity-70 transition hover:bg-white/10 hover:text-white focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-          >
-            Edit
-          </button>
+          <div className="ds-actions">
+            <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={() => { setDraft(message.content); setEditing(true); }}>
+              <Icon name="pencil" size={14} /> Edit
+            </button>
+            <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={copy}>
+              <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
         )}
       </div>
     );
@@ -91,33 +97,22 @@ function MessageViewImpl({
   const model = getModel(message.model ?? '');
   const hasTools = !!message.toolCalls?.length;
   const waiting = streaming && !message.content && !message.error && !hasTools;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard unavailable */
-    }
-  };
+  const showActions = !streaming && (message.content || message.error) && !(hasTools && !message.content);
 
   return (
-    <div className={`animate-rise flex gap-3.5 ${continuation ? '-mt-5' : ''}`}>
-      <div className="w-7 shrink-0 pt-1">{!continuation && <ModelOrb model={model} size={28} />}</div>
-      <div className="min-w-0 flex-1">
-        {!continuation && <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">{assistantName || model.name}</p>}
+    <div className={`ds-msg-ai ${continuation ? 'is-cont' : ''}`}>
+      <div className="ds-msg-gutter">{!continuation && <ModelOrb model={model} size={28} />}</div>
+      <div className="ds-msg-main">
+        {!continuation && <div className="ds-msg-name">{assistantName || model.name}{assistantName && <small>{model.name}</small>}</div>}
 
         {waiting && (
-          <div className="flex items-center gap-1.5 py-3" aria-label="Thinking">
-            <span className="dot" />
-            <span className="dot [animation-delay:150ms]" />
-            <span className="dot [animation-delay:300ms]" />
+          <div className="ds-thinking" role="status" aria-label="Thinking">
+            <i /><i /><i />
           </div>
         )}
 
         {message.content && (
-          <div className={`text-[15px] leading-7 text-zinc-200 ${streaming ? 'streaming' : ''}`}>
+          <div className={`ds-prose ${streaming ? 'is-streaming' : ''}`}>
             <Markdown text={message.content} />
           </div>
         )}
@@ -125,23 +120,32 @@ function MessageViewImpl({
         {hasTools && <ToolChips calls={message.toolCalls!} />}
 
         {message.error && (
-          <div className="mt-2 flex items-start gap-2.5 rounded-2xl border border-red-400/25 bg-red-500/[0.08] px-4 py-3 text-sm text-red-200">
-            <AlertIcon className="mt-0.5 shrink-0" width={16} height={16} />
-            <span>{message.error}</span>
+          <div className="ds-error" role="alert">
+            <Icon name="alert" size={18} />
+            <div>
+              <b>Something went wrong</b>
+              {message.error}
+              {canRegenerate && (
+                <div>
+                  <button type="button" className="ds-btn ds-btn-outline ds-btn-sm" onClick={onRegenerate}>
+                    <Icon name="refresh" size={14} /> Try again
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {!streaming && (message.content || message.error) && !(hasTools && !message.content) && (
-          <div className="mt-2 flex items-center gap-1 text-zinc-500">
+        {showActions && !message.error && (
+          <div className="ds-actions">
             {message.content && (
-              <button onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition hover:bg-white/10 hover:text-white">
-                {copied ? <CheckIcon width={14} height={14} /> : <CopyIcon width={14} height={14} />}
-                {copied ? 'Copied' : 'Copy'}
+              <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={copy}>
+                <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Copied' : 'Copy'}
               </button>
             )}
             {canRegenerate && (
-              <button onClick={onRegenerate} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs transition hover:bg-white/10 hover:text-white">
-                <RefreshIcon width={14} height={14} /> Retry
+              <button type="button" className="ds-btn ds-btn-ghost ds-btn-sm" onClick={onRegenerate}>
+                <Icon name="refresh" size={14} /> Retry
               </button>
             )}
           </div>

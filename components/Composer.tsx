@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { HandsFreeIcon, MicIcon, SendIcon, StopIcon } from './Icons';
+import { Icon } from './ds/Icon';
 import { ModelPicker } from './ModelPicker';
 import { onStoreHydrate, storeGet, storeSet } from '@/lib/store';
 
@@ -28,6 +28,8 @@ export function Composer({
   poolLimit,
   enterToSend = true,
   prefill,
+  variant = 'dock',
+  onPrefillConsumed,
 }: {
   loading: boolean;
   placeholder: string;
@@ -47,6 +49,10 @@ export function Composer({
   enterToSend?: boolean;
   /** put this text in the box and focus it; a new `n` re-applies even if the text is the same */
   prefill?: { text: string; n: number } | null;
+  /** 'hero' is the large centred box on the home screen; 'dock' sits under the conversation */
+  variant?: 'hero' | 'dock';
+  /** called once the prefill has been applied so the parent can clear it */
+  onPrefillConsumed?: () => void;
 }) {
   const [value, setValue] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -82,7 +88,7 @@ export function Composer({
     const el = ref.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
   }, [value]);
 
   useEffect(() => {
@@ -95,8 +101,9 @@ export function Composer({
       const end = prefill.text.length;
       requestAnimationFrame(() => el.setSelectionRange(end, end));
     }
+    onPrefillConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill?.n]);
+  }, [prefill]);
 
   const submit = () => {
     let text = value.trim();
@@ -112,14 +119,42 @@ export function Composer({
     if (fileRef.current) fileRef.current.value = '';
   };
 
+  const addFiles = (list: FileList | File[] | null) => setFiles((old) => [...old, ...Array.from(list ?? [])].slice(0, 5));
+  const empty = !value.trim() && files.length === 0;
+
   return (
-    <div className={`workspace-composer mx-auto w-full max-w-[920px] px-4 pb-5 pt-2 sm:px-6 ${dragging ? 'composer-dragging' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }} onDrop={(e) => { e.preventDefault(); setDragging(false); setFiles((old) => [...old, ...Array.from(e.dataTransfer.files)].slice(0, 5)); }}>
-      {dragging && <div className="composer-drop-hint">Drop files to attach them</div>}
-      <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.xlsx,.xls,.pptx,.zip,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt,.md,.csv,.json,.xml,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.go,.rs,.sql,.yaml,.yml,.toml,.log,.sh,.env,.ini,.conf,.graphql,.gql,.vue,.svelte" className="hidden" aria-label="Attach files" onChange={(e) => setFiles((old) => [...old, ...Array.from(e.target.files ?? [])].slice(0, 5))} />
-      {files.length > 0 && <div className="mb-2 flex flex-wrap gap-2">{files.map((file, i) => <span key={`${file.name}-${i}`} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs text-zinc-300"><span className="max-w-[220px] truncate">{file.name}</span><button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((old) => old.filter((_, n) => n !== i))} className="text-zinc-500 hover:text-white">×</button></span>)}</div>}
-      {commandsOpen && <div className="composer-command-menu" role="listbox" aria-label="Slash commands">{commands.map((item) => <button type="button" key={item.command} onClick={() => { setValue(`${item.command} `); setCommandsOpen(false); ref.current?.focus(); }}><b>{item.command}</b><span>{item.label}</span><small>{item.hint}</small></button>)}</div>}
-      <div className="workspace-composer-box flex items-end gap-2 rounded-3xl border border-white/10 bg-[#0d1219]/80 p-2 pl-5 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.7)] backdrop-blur-xl transition">
-        {model && onModelChange && <div className="composer-model-switch"><ModelPicker value={model} onChange={onModelChange} disabled={loading} tier={tier} />{typeof poolRemaining === 'number' && <small className={poolRemaining <= 1 ? 'composer-pool-warning' : 'composer-pool-label'}>{poolRemaining} / {poolLimit ?? 5} left · 3h pool</small>}</div>}
+    <div
+      className={`ds-composer ${variant === 'hero' ? 'is-hero' : ''} ${dragging ? 'is-dragging' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
+      onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
+    >
+      <input ref={fileRef} type="file" multiple accept=".pdf,.docx,.xlsx,.xls,.pptx,.zip,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt,.md,.csv,.json,.xml,.html,.css,.js,.jsx,.ts,.tsx,.py,.java,.c,.cpp,.go,.rs,.sql,.yaml,.yml,.toml,.log,.sh,.env,.ini,.conf,.graphql,.gql,.vue,.svelte" style={{ display: 'none' }} aria-label="Attach files" onChange={(e) => addFiles(e.target.files)} />
+
+      {commandsOpen && (
+        <div className="ds-slash" role="listbox" aria-label="Slash commands">
+          {commands.map((item) => (
+            <button type="button" key={item.command} onClick={() => { setValue(`${item.command} `); setCommandsOpen(false); ref.current?.focus(); }}>
+              <b>{item.command}</b><span>{item.label}</span><small>{item.hint}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="ds-composer-box">
+        {dragging && <div className="ds-drop">Drop files to attach them</div>}
+        {files.length > 0 && (
+          <div className="ds-attachments">
+            {files.map((file, i) => (
+              <span key={`${file.name}-${i}`} className="ds-file">
+                <Icon name="fileText" size={15} />
+                <span title={file.name}>{file.name}</span>
+                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((old) => old.filter((_, n) => n !== i))}><Icon name="x" size={14} /></button>
+              </span>
+            ))}
+          </div>
+        )}
+
         <textarea
           ref={ref}
           rows={1}
@@ -134,88 +169,76 @@ export function Composer({
           }}
           placeholder={placeholder}
           aria-label="Message"
-          className="scroll-thin max-h-[200px] min-h-[44px] flex-1 resize-none bg-transparent py-3 text-[15px] leading-6 text-white placeholder-zinc-500 outline-none"
+          className="ds-composer-input ds-scroll"
         />
-        <div className="relative shrink-0">
-          <button type="button" onClick={() => setSavedOpen((v) => !v)} aria-haspopup="menu" aria-expanded={savedOpen} aria-label="Saved prompts" title="Saved prompts" className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 text-zinc-300 transition hover:bg-white/10 hover:text-white">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 3h12v18l-6-4-6 4V3Z" /></svg>
+
+        <div className="ds-composer-bar">
+          <button type="button" className="ds-icon-btn" onClick={() => fileRef.current?.click()} disabled={loading || files.length >= 5} aria-label="Attach files" title="Attach up to 5 files (PDF, Word, Excel, PowerPoint, ZIP, images, text and code)">
+            <Icon name="paperclip" />
           </button>
-          {savedOpen && (
-            <>
-              <div className="fixed inset-0 z-30" onClick={() => setSavedOpen(false)} />
-              <div role="menu" className="animate-pop absolute bottom-full right-0 z-40 mb-2 w-[min(88vw,22rem)] rounded-2xl border border-white/10 bg-[#0d0c14]/97 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-2xl">
-                <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Saved prompts</p>
-                <ul className="scroll-thin max-h-60 overflow-y-auto">
-                  {saved.length === 0 && <li className="px-3 py-2 text-sm text-zinc-500">Nothing saved yet. Type a prompt, then save it here.</li>}
-                  {saved.map((p, i) => (
-                    <li key={`${i}-${p.slice(0, 12)}`} className="group flex items-center gap-1 rounded-xl hover:bg-white/[0.06]">
-                      <button type="button" role="menuitem" onClick={() => { setValue(p); setSavedOpen(false); ref.current?.focus(); }} className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm text-zinc-200" title={p}>{p}</button>
-                      <button type="button" aria-label="Delete saved prompt" onClick={() => persistSaved(saved.filter((_, n) => n !== i))} className="px-2.5 py-2 text-zinc-500 transition hover:text-red-300">×</button>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  disabled={!value.trim() || saved.length >= MAX_SAVED || saved.includes(value.trim())}
-                  onClick={() => persistSaved([...saved, value.trim().slice(0, 2000)])}
-                  className="mt-1 w-full rounded-xl border border-cyan-400/25 bg-cyan-400/10 px-3 py-2 text-sm text-white transition hover:bg-cyan-400/[0.17] disabled:opacity-40"
-                >
-                  {saved.length >= MAX_SAVED ? `Limit of ${MAX_SAVED} reached` : 'Save current text'}
-                </button>
-              </div>
-            </>
+
+          <div style={{ position: 'relative' }}>
+            <button type="button" className="ds-icon-btn" onClick={() => setSavedOpen((v) => !v)} aria-haspopup="menu" aria-expanded={savedOpen} aria-label="Saved prompts" title="Saved prompts">
+              <Icon name="bookmark" />
+            </button>
+            {savedOpen && (
+              <>
+                <div className="ds-backdrop" onClick={() => setSavedOpen(false)} />
+                <div role="menu" className="ds-menu" style={{ bottom: 'calc(100% + 8px)', left: 0, width: 'min(88vw, 340px)' }}>
+                  <p className="ds-menu-label">Saved prompts</p>
+                  <ul className="ds-scroll" style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 240 }}>
+                    {saved.length === 0 && <li className="ds-side-empty">Nothing saved yet. Type a prompt, then save it here.</li>}
+                    {saved.map((p, i) => (
+                      <li key={`${i}-${p.slice(0, 12)}`} style={{ display: 'flex', alignItems: 'center' }}>
+                        <button type="button" role="menuitem" className="ds-menu-item" style={{ flex: 1, minWidth: 0 }} onClick={() => { setValue(p); setSavedOpen(false); ref.current?.focus(); }} title={p}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p}</span>
+                        </button>
+                        <button type="button" className="ds-icon-btn" aria-label="Delete saved prompt" onClick={() => persistSaved(saved.filter((_, n) => n !== i))}><Icon name="x" size={15} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="ds-menu-sep" />
+                  <button type="button" className="ds-btn ds-btn-soft ds-btn-block" disabled={!value.trim() || saved.length >= MAX_SAVED || saved.includes(value.trim())} onClick={() => persistSaved([...saved, value.trim().slice(0, 2000)])}>
+                    {saved.length >= MAX_SAVED ? `Limit of ${MAX_SAVED} reached` : 'Save current text'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
+          {!loading && (
+            <button type="button" className="ds-chip" onClick={() => setEnhanced((v) => !v)} aria-pressed={enhanced} title="Structure your prompt before sending">
+              <Icon name="sparkles" size={15} /> <span className="ds-hide-sm">{enhanced ? 'Enhanced' : 'Enhance'}</span>
+            </button>
+          )}
+
+          <span className="ds-grow" />
+
+          {typeof poolRemaining === 'number' && (
+            <span className={`ds-pool ${poolRemaining <= 1 ? 'is-low' : ''}`}>{poolRemaining} / {poolLimit ?? 5} left · 3h pool</span>
+          )}
+          {model && onModelChange && <ModelPicker value={model} onChange={onModelChange} disabled={loading} tier={tier} />}
+
+          {!loading && onHandsFree && !value.trim() && (
+            <button type="button" className="ds-icon-btn" onClick={onHandsFree} aria-pressed={handsFree} aria-label={handsFree ? 'Turn off always-listening' : 'Turn on always-listening'} title={handsFree ? 'Always listening is on. Click to turn it off.' : 'Always listening: just say “Hey <name>”, no tapping'}>
+              <Icon name="headphones" />
+            </button>
+          )}
+          {!loading && onVoice && !value.trim() && (
+            <button type="button" className="ds-icon-btn" onClick={onVoice} aria-pressed={voiceActive} aria-label={voiceActive ? 'Voice mode is on' : 'Start voice mode'} title="Talk to NamelessAI">
+              <Icon name="mic" />
+            </button>
+          )}
+          {loading ? (
+            <button type="button" className="ds-send is-stop" onClick={onStop} aria-label="Stop generating"><Icon name="stop" size={18} /></button>
+          ) : (
+            <button type="button" className="ds-send" onClick={submit} disabled={empty} aria-label="Send message"><Icon name="arrowUp" size={19} strokeWidth={2.2} /></button>
           )}
         </div>
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={loading || files.length >= 5} aria-label="Attach files" title="Attach up to 5 files (PDF, Word, Excel, PowerPoint, ZIP, images, text and code)" className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48"/></svg></button>
-        {!loading && <button type="button" onClick={() => setEnhanced((v) => !v)} aria-pressed={enhanced} title="Structure your prompt before sending" className={`composer-enhance grid h-10 shrink-0 place-items-center rounded-2xl px-3 text-xs font-semibold transition ${enhanced ? 'is-active' : ''}`}>✧ <span className="hidden sm:inline">{enhanced ? 'Enhanced' : 'Enhance'}</span></button>}
-        {loading ? (
-          <button
-            onClick={onStop}
-            aria-label="Stop generating"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/10 text-white transition hover:bg-white/20"
-          >
-            <StopIcon width={16} height={16} />
-          </button>
-        ) : (
-          <>
-            {onHandsFree && !value.trim() && (
-              <button
-                onClick={onHandsFree}
-                aria-pressed={handsFree}
-                aria-label={handsFree ? 'Turn off always-listening' : 'Turn on always-listening'}
-                title={handsFree ? 'Always listening is on. Click to turn it off.' : 'Always listening: just say “Hey <name>”, no tapping'}
-                className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition ${
-                  handsFree ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-200' : 'border-white/10 text-zinc-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <HandsFreeIcon width={18} height={18} />
-              </button>
-            )}
-            {onVoice && !value.trim() && (
-              <button
-                onClick={onVoice}
-                aria-label={voiceActive ? 'Voice mode is on' : 'Start voice mode'}
-                title="Talk to NamelessAI"
-                className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition ${
-                  voiceActive ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-200' : 'border-white/10 text-zinc-300 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                <MicIcon width={18} height={18} />
-              </button>
-            )}
-          <button
-            onClick={submit}
-            disabled={!value.trim() && files.length === 0}
-            aria-label="Send message"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-cyan-300 to-cyan-500 text-black shadow-[0_0_24px_rgba(34,211,238,0.35)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-white/10 disabled:to-white/10 disabled:text-zinc-600 disabled:shadow-none"
-          >
-            <SendIcon width={18} height={18} strokeWidth={2.2} />
-          </button>
-          </>
-        )}
       </div>
-      <p className="mt-2 text-center text-[11px] text-zinc-600">
-        Enter to send · Shift + Enter for a new line · <button type="button" onClick={() => { setValue('/'); setCommandsOpen(true); ref.current?.focus(); }} className="hover:text-violet-300">/ for commands</button> · AI can make mistakes
+
+      <p className="ds-composer-hint">
+        Enter to send · Shift + Enter for a new line · <button type="button" onClick={() => { setValue('/'); setCommandsOpen(true); ref.current?.focus(); }}>/ for commands</button> · AI can make mistakes
       </p>
     </div>
   );
