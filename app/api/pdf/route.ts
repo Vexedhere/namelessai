@@ -21,7 +21,7 @@ const PDF_FONTS = {
   teluguBold: path.join(FONT_DIR, 'noto-sans-telugu-telugu-700-normal.woff2'),
 };
 
-function writePdfText(doc: PDFKit.PDFDocument, value: string, options: Record<string, unknown> = {}, bold = false) {
+function writePdfText(doc: PDFKit.PDFDocument, value: string, options: any = {}, bold = false) {
   const parts = String(value).split(/([\\u0C00-\\u0C7F]+)/g).filter(Boolean);
   if (!parts.length) return;
   parts.forEach((part, index) => {
