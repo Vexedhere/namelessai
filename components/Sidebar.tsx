@@ -95,8 +95,13 @@ export function Sidebar({
           </div>
         )}
 
-        <nav className="scroll-thin flex-1 overflow-y-auto px-3 py-2" aria-label="Chat history">
-          <p className="px-2 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Recent</p>
+        <nav className="scroll-thin flex-1 overflow-y-auto px-3 py-2" aria-label="Workspace navigation">
+          <p className="px-2 pb-2 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Workspace</p>
+          <div className="mb-3 grid grid-cols-2 gap-2">
+            <a href="/studio" className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-violet-300/30 hover:bg-violet-400/[0.08] hover:text-white">▤ PDF Studio</a>
+            <a href="/library" className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-3 py-2.5 text-xs font-medium text-zinc-300 transition hover:border-violet-300/30 hover:bg-violet-400/[0.08] hover:text-white">▣ Library</a>
+          </div>
+          <p className="px-2 pb-2 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Recent</p>
           {sorted.length === 0 && (
             <p className="px-2 text-sm text-zinc-600">{q ? 'No chats match your search.' : profile ? 'Your conversations will appear here.' : 'Sign in to save your chats. As a guest, they disappear when you close this page.'}</p>
           )}
