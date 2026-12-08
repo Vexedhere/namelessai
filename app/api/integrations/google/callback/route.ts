@@ -16,12 +16,15 @@ export async function GET(req: NextRequest) {
     const access = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: 'no-store' });
     const identity = access.ok ? await access.json() : {};
     const admin = adminSupabase();
+    const existing = await admin.from('user_integrations').select('refresh_token_enc').eq('user_id', userId).eq('provider', 'google').maybeSingle();
+    const refreshTokenEnc = tokens.refresh_token ? encryptToken(tokens.refresh_token) : existing.data?.refresh_token_enc;
+    if (!refreshTokenEnc) throw new Error('Google did not return a refresh token. Revoke NamelessAI access in your Google account and try connecting again.');
     const { error } = await admin.from('user_integrations').upsert({
       user_id: userId,
       provider: 'google',
       account_email: typeof identity.email === 'string' ? identity.email : null,
       access_token_enc: encryptToken(tokens.access_token),
-      refresh_token_enc: tokens.refresh_token ? encryptToken(tokens.refresh_token) : undefined,
+      refresh_token_enc: refreshTokenEnc,
       expires_at: new Date(Date.now() + Number(tokens.expires_in || 3600) * 1000).toISOString(),
       scopes: tokens.scope?.split(' ') || [],
       updated_at: new Date().toISOString(),
