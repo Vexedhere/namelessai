@@ -1,0 +1,337 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(161, 161, 170, 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(161, 161, 170, 0.42);
+  }
+}
+
+/* Sculpted Squircle Chatbox with Cursor-Tracking Luminous Edge Glow */
+.squircle-composer-shell {
+  position: relative;
+  border-radius: 28px;
+  padding: 1.5px;
+  --mx: 50%;
+  --my: 50%;
+  --glow-a: rgba(167, 139, 250, 0.95);
+  --glow-b: rgba(99, 102, 241, 0.55);
+  background: rgba(255, 255, 255, 0.09);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html:not(.dark) .squircle-composer-shell {
+  background: rgba(24, 24, 27, 0.12);
+}
+
+.squircle-composer-shell.is-incognito {
+  --glow-a: rgba(251, 191, 36, 0.95);
+  --glow-b: rgba(245, 158, 11, 0.55);
+}
+
+/* Crisp edge-only radial light ring that follows cursor along the squircle border */
+.squircle-composer-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    240px circle at var(--mx) var(--my),
+    var(--glow-a),
+    var(--glow-b) 40%,
+    transparent 74%
+  );
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+/* Soft outer aura halo on hover/focus */
+.squircle-composer-shell::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 34px;
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(139, 92, 246, 0.28),
+    transparent 68%
+  );
+  opacity: 0;
+  transition: opacity 240ms ease;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.squircle-composer-shell.is-incognito::after {
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(245, 158, 11, 0.24),
+    transparent 68%
+  );
+}
+
+.squircle-composer-shell:hover::before,
+.squircle-composer-shell:focus-within::before {
+  opacity: 1;
+}
+
+.squircle-composer-shell:hover::after,
+.squircle-composer-shell:focus-within::after {
+  opacity: 1;
+}
+
+.squircle-composer {
+  position: relative;
+  border-radius: 26.5px;
+  box-shadow:
+    0 18px 42px -18px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+html:not(.dark) .squircle-composer {
+  box-shadow:
+    0 16px 36px -18px rgba(24, 24, 27, 0.14),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.squircle-card {
+  border-radius: 22px;
+  box-shadow:
+    0 10px 26px -16px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+html:not(.dark) .squircle-card {
+  box-shadow:
+    0 8px 22px -14px rgba(24, 24, 27, 0.09),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+.squircle-bubble {
+  border-radius: 24px;
+  border-top-right-radius: 8px;
+}
+
+/* Luminous 3D Mini Voice Orb (zero-canvas, pure GPU composited) */
+.voice-mini-orb {
+  position: relative;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 32% 28%,
+    #e9d5ff 0%,
+    #8b5cf6 38%,
+    #4f46e5 74%,
+    #1e1b4b 100%
+  );
+  box-shadow:
+    0 0 16px -2px rgba(139, 92, 246, 0.65),
+    inset 0 1px 3px rgba(255, 255, 255, 0.6),
+    inset 0 -3px 6px rgba(15, 23, 42, 0.5);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease;
+}
+
+.voice-mini-orb:hover {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 22px 0px rgba(167, 139, 250, 0.82),
+    inset 0 1px 4px rgba(255, 255, 255, 0.75);
+}
+
+.voice-mini-orb.is-listening {
+  background: radial-gradient(
+    circle at 32% 28%,
+    #fecaca 0%,
+    #f43f5e 42%,
+    #9333ea 80%,
+    #3b0764 100%
+  );
+  box-shadow:
+    0 0 22px 2px rgba(244, 63, 94, 0.7),
+    inset 0 1px 3px rgba(255, 255, 255, 0.65);
+  animation: orb-listen 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.voice-mini-orb-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(167, 139, 250, 0.45);
+  pointer-events: none;
+}
+
+/* Voice orb & waveform compositor-only animations */
+@keyframes orb-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes orb-listen {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-orb-breathe {
+  animation: orb-breathe 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-orb-listen {
+  animation: orb-listen 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.7s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.55s ease-in-out 0.15s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.8s ease-in-out 0.3s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orb-breathe,
+  .animate-orb-listen,
+  .voice-mini-orb.is-listening,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3 {
+    animation: none;
+  }
+}
+
+/* High contrast focus mode toggle */
+html.high-contrast-focus *:focus-visible {
+  outline: 2px solid #8b5cf6 !important;
+  outline-offset: 2px !important;
+}
+
+/* Markdown prose inside chat messages */
+.nameless-prose p {
+  margin-bottom: 0.75rem;
+  line-height: 1.68;
+}
+.nameless-prose p:last-child {
+  margin-bottom: 0;
+}
+.nameless-prose h1,
+.nameless-prose h2,
+.nameless-prose h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  letter-spacing: -0.015em;
+}
+.nameless-prose h1 { font-size: 1.25rem; }
+.nameless-prose h2 { font-size: 1.075rem; }
+.nameless-prose h3 { font-size: 0.975rem; }
+.nameless-prose ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin-bottom: 0.75rem;
+}
+.nameless-prose ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin-bottom: 0.75rem;
+}
+.nameless-prose li {
+  margin-bottom: 0.25rem;
+  line-height: 1.62;
+}
+.nameless-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.nameless-prose th,
+.nameless-prose td {
+  border: 1px solid rgba(161, 161, 170, 0.2);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+}
+.nameless-prose th {
+  font-weight: 600;
+  background: rgba(161, 161, 170, 0.08);
+}
+.nameless-prose blockquote {
+  padding: 0.5rem 0.85rem;
+  margin: 0.75rem 0;
+  border-radius: 14px;
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+}
+.nameless-prose code:not(pre code) {
+  font-size: 0.85em;
+  padding: 0.14rem 0.4rem;
+  border-radius: 6px;
+  background: rgba(161, 161, 170, 0.14);
+}
+.nameless-prose pre {
+  margin: 0.75rem 0;
+  padding: 0.9rem 1.05rem;
+  border-radius: 16px;
+  overflow-x: auto;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  background: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #e4e4e7;
+}

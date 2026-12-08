@@ -1,0 +1,6 @@
+{
+  "name": "NamelessAI V5.3",
+  "description": "Premium AI operating workspace by Nameless Labs featuring Chat, Agent Mode, PDF Studio, persistent Library, Voice interface, Incognito Mode, and live Gmail and Google Drive integrations.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
