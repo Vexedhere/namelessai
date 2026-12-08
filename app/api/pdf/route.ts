@@ -35,6 +35,26 @@ function writePdfText(doc: PDFKit.PDFDocument, value: string, options: any = {},
   });
 }
 
+const generationAttempts = new Map<string, number[]>();
+
+function rateLimitResponse(req: NextRequest): Response | null {
+  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const key = forwarded || 'unknown';
+  const now = Date.now();
+  const recent = (generationAttempts.get(key) || []).filter((stamp) => now - stamp < 60_000);
+  if (recent.length >= 4) {
+    return Response.json({ error: 'PDF Studio is busy for this network. Please wait one minute before generating another document.' }, { status: 429, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
+  }
+  recent.push(now);
+  generationAttempts.set(key, recent);
+  if (generationAttempts.size > 1500) {
+    for (const [ip, stamps] of generationAttempts) {
+      if (stamps.every((stamp) => now - stamp >= 60_000)) generationAttempts.delete(ip);
+    }
+  }
+  return null;
+}
+
 function jsonError(message: string, status = 400) {
   return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
@@ -167,6 +187,10 @@ async function renderPdf(draft: PdfDraft): Promise<{ buffer: Buffer; pages: numb
 }
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimitResponse(req);
+  if (limited) return limited;
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > 45_000) return jsonError('Document input is too large. Keep the request under 45 KB.', 413);
   const user = await getServerUser(req);
   const incognito = req.headers.get('x-nameless-incognito') === 'true';
   let body: Record<string, unknown>;
