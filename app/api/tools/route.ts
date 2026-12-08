@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { getServerUser } from '@/lib/serverAuth';
+import { getGoogleAccessToken } from '@/lib/googleOAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,41 +43,53 @@ async function sendEmail(req: NextRequest, args: Record<string, unknown>) {
   const user = await getServerUser(req);
   if (!user) return json({ code: 'auth_required', error: 'Sign in to send email from the app.' }, 401);
 
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim();
-  if (!apiKey || !from) {
-    return json({ code: 'not_configured', error: 'Email sending is not configured on this server (RESEND_API_KEY / EMAIL_FROM).' }, 501);
-  }
-
-  const recipients = clean(args.to, 500)
-    .split(/[,;]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!recipients.length || recipients.length > 5 || !recipients.every((r) => EMAIL_RE.test(r))) {
-    return json({ code: 'bad_request', error: 'Invalid recipient email address.' }, 400);
-  }
-  const subject = clean(args.subject, 200).replace(/[\r\n]+/g, ' ').trim();
+  const recipients = clean(args.to, 500).split(/[,;]/).map((s) => s.trim()).filter(Boolean);
+  if (!recipients.length || recipients.length > 5 || !recipients.every((r) => EMAIL_RE.test(r))) return json({ code: 'bad_request', error: 'Invalid recipient email address.' }, 400);
+  const subject = clean(args.subject, 200).replace(/[\\r\\n]+/g, ' ').trim();
   const text = clean(args.body, 10_000).trim();
   if (!subject || !text) return json({ code: 'bad_request', error: 'Subject and body are required.' }, 400);
-
   if (!allowEmail(user.id)) return json({ code: 'rate_limited', error: `Email limit reached (${EMAIL_LIMIT} per hour). Try again later.` }, 429);
 
-  // Transparent sender identity: the user can't spoof someone else, and replies go to them.
-  const footer = `\n\n—\nSent via Nameless Labs AI on behalf of ${user.name}${user.email ? ` <${user.email}>` : ''}.`;
+  // Prefer the user's connected Gmail account. Resend remains a fallback for users without Google connected.
+  let googleToken: string | null = null;
+  try {
+    googleToken = await getGoogleAccessToken(user.id);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'Google is not connected. Connect Google in Settings → Plugins first.') {
+      return json({ code: 'gmail_error', error: error instanceof Error ? error.message : 'Google authorization failed.' }, 400);
+    }
+  }
+  if (googleToken) {
+    const raw = [`To: ${recipients.join(', ')}`, `Subject: ${subject}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: 8bit', '', text].join('\\r\\n');
+    const gmail = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${googleToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw: Buffer.from(raw, 'utf8').toString('base64url') }),
+      signal: AbortSignal.timeout(20_000),
+    }).catch(() => null);
+    if (!gmail) return json({ code: 'upstream', error: 'Could not reach Gmail.' }, 502);
+    const result = await gmail.json().catch(() => null);
+    if (!gmail.ok) return json({ code: 'upstream', error: result?.error?.message || `Gmail error (${gmail.status}).` }, gmail.status === 429 ? 429 : 502);
+    return json({ ok: true, provider: 'gmail', messageId: result?.id, threadId: result?.threadId, to: recipients });
+  }
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+  if (!apiKey || !from) return json({ code: 'not_configured', error: 'Connect Gmail in Settings → Plugins, or configure RESEND_API_KEY and EMAIL_FROM.' }, 501);
+  const footer = `\\n\\n—\\nSent via Nameless Labs AI on behalf of ${user.name}${user.email ? ` <${user.email}>` : ''}.`;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from, to: recipients, subject, text: text + footer, ...(user.email ? { reply_to: user.email } : {}) }),
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
-
   if (!res) return json({ code: 'upstream', error: 'Could not reach the email provider.' }, 502);
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
     const msg = typeof detail?.message === 'string' ? detail.message : `Email provider error (${res.status}).`;
     return json({ code: 'upstream', error: msg }, res.status === 429 ? 429 : 502);
   }
-  return json({ ok: true, to: recipients });
+  return json({ ok: true, provider: 'resend', to: recipients });
 }
 
 // ── weather ─────────────────────────────────────────────────────────────────
