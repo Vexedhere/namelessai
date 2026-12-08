@@ -5,6 +5,7 @@ import { THEMES } from '@/lib/theme';
 import { PERSONAS } from '@/lib/personas';
 import { MODELS } from '@/lib/models';
 import { CloseIcon } from './Icons';
+import { PluginsPanel } from './PluginsPanel';
 
 type Props = {
   open: boolean; onClose: () => void;
@@ -37,6 +38,7 @@ const DEFAULTS: Prefs = {
 };
 
 const GROUPS: {title:string; description:string; keys:(keyof Prefs)[]}[] = [
+ {title:'Plugins & integrations',description:'Connect services NamelessAI can use with your permission.',keys:[]},
  {title:'Appearance',description:'Tune the workspace and motion.',keys:['accentGlow','animations','reducedMotion','compact','showTimestamps','highContrast','largerText','focusMode','sidebarLabels']},
  {title:'Chat experience',description:'Control how messages are composed and displayed.',keys:['enterToSend','saveDrafts','streamResponses','codeWrap','spellcheck','responseLength']},
  {title:'Voice & audio',description:'Fine-tune spoken responses and audio feedback.',keys:['autoSpeak','interruptSpeech','voiceVolume','voiceRate','soundEffects']},
@@ -95,6 +97,7 @@ export function SettingsPanel(p: Props) {
     </nav>
     <main className="scroll-thin min-h-0 overflow-y-auto p-5 sm:p-7">
      <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h3 className="text-lg font-semibold text-white">{section}</h3><p className="mt-1 text-xs text-zinc-500">{GROUPS.find(g=>g.title===section)?.description}</p></div><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a setting…" className="w-full max-w-[190px] rounded-xl border border-white/10 bg-white/[.035] px-3 py-2 text-xs text-white outline-none focus:border-violet-300/40"/></div>
+     {section==='Plugins & integrations'&&<PluginsPanel signedIn={p.signedIn}/>}
      {section==='Appearance'&&<div className="mb-6 rounded-2xl border border-white/[.08] bg-white/[.025] p-4"><div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-medium text-white">Colour theme</p><p className="text-xs text-zinc-500">390 colour and surface combinations</p></div><span className="text-[10px] text-violet-300">{p.theme}</span></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{THEMES.filter(t=>t.name.toLowerCase().includes(query.toLowerCase())).slice(0,18).map(t=><button key={t.id} onClick={()=>p.onTheme(t.id)} className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] transition ${p.theme===t.id?'border-violet-300/50 bg-violet-400/10 text-white':'border-white/[.07] text-zinc-400 hover:bg-white/[.05]'}`}><span className="h-5 w-5 shrink-0 rounded-full" style={{background:`linear-gradient(135deg,${t.swatch[0]},${t.swatch[1]})`}}/>{t.name}</button>)}</div></div>}
      {section==='Intelligence'&&<div className="mb-6 grid gap-3 sm:grid-cols-2"><label className="text-xs text-zinc-400">Default model<select value={p.model} onChange={e=>p.onModel(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#14141b] px-3 py-2.5 text-sm text-white">{MODELS.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label><label className="text-xs text-zinc-400">Assistant personality<select value={p.persona} onChange={e=>p.onPersona(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#14141b] px-3 py-2.5 text-sm text-white">{PERSONAS.map(v=><option key={v.id} value={v.id}>{v.emoji} {v.name}</option>)}</select></label></div>}
      {section==='Voice & audio'&&<div className="mb-6 grid gap-3 sm:grid-cols-2"><label className="text-xs text-zinc-400">Voice language<select value={p.voiceLang} onChange={e=>p.onVoiceLang(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#14141b] px-3 py-2.5 text-sm text-white"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="te-IN">Telugu (India)</option><option value="hi-IN">Hindi (India)</option><option value="en-GB">English (UK)</option></select></label><div className="flex items-end"><button onClick={p.onRename} className="w-full rounded-xl border border-white/10 px-3 py-2.5 text-left text-xs text-zinc-300 transition hover:bg-white/[.05]">Assistant name <span className="float-right text-violet-300">{p.aiName||'Nameless AI'} · Edit</span></button></div></div>}
