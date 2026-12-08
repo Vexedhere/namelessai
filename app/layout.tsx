@@ -4,8 +4,7 @@ import "../src/index.css";
 export const metadata: Metadata = {
   title: "NamelessAI by Nameless Labs",
   description: "A premium AI operating workspace for chat, agents, voice, documents, and connected tools.",
-  applicationName: "NamelessAI",
-  icons: { icon: "/favicon.ico" }
+  applicationName: "NamelessAI"
 };
 
 export const viewport: Viewport = {
