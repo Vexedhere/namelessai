@@ -91,7 +91,7 @@ export function PluginsPanel({ signedIn }: { signedIn: boolean }) {
         <p className="text-xs font-semibold text-zinc-200">Google tools</p>
         <ul className="mt-3 space-y-2 text-xs text-zinc-400">
           <li>• Gmail — send email after explicit approval.</li>
-          <li>• Drive — search and list your files.</li>
+          <li>• Drive — search, read Docs/text files, upload and download files.</li>
           <li>• Calendar — not enabled yet.</li>
         </ul>
       </section>
