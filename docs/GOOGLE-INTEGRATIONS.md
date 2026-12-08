@@ -38,7 +38,10 @@ Run `supabase/google-integrations.sql` in the project's Supabase SQL Editor.
 - `POST /api/integrations/google/disconnect` — removes stored tokens.
 - `POST /api/integrations/google/gmail/send` — sends a plain-text email from the connected user's Gmail account.
 - `GET /api/integrations/google/drive?q=...` — lists/searches Drive files.
+- `POST /api/integrations/google/drive` — uploads a file up to 10 MB.
+- `GET /api/integrations/google/drive/[fileId]` — downloads a Drive file (Google Workspace files can export as PDF).
+- Agent tools `google_drive_search` and `google_drive_read` — allow the model to search Drive and read Google Docs/text files.
 
 ## Safety contract
 
-The Gmail send endpoint performs the requested send; it does not silently draft or ask for confirmation itself. The calling UI/agent must show the exact recipient, subject and body and obtain an explicit user approval immediately before calling it. Never let a model call the send endpoint directly without a human approval step. Drive listing is read-only; Drive upload/write actions are not implemented yet.
+The Gmail send endpoint performs the requested send; it does not silently draft or ask for confirmation itself. The calling UI/agent must show the exact recipient, subject and body and obtain an explicit user approval immediately before calling it. Never let a model call the send endpoint directly without a human approval step. Drive search/list/read and upload/download endpoints are available. The agent can search and read text/Google Docs files; PDF and image extraction still belongs in the separate Library/PDF processing pipeline.
