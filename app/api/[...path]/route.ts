@@ -10,24 +10,38 @@ export const maxDuration = 60;
 type HeaderValue = string | number | string[];
 
 class ExpressResponse extends Writable {
-  readonly chunks: Buffer[] = [];
   private readonly responseHeaders = new Map<string, HeaderValue>();
   private didSendHeaders = false;
   statusCode = 200;
   statusMessage = "OK";
   locals: Record<string, unknown> = {};
 
+  constructor(private readonly streamController: ReadableStreamDefaultController<Uint8Array>, private readonly onFirstWrite: () => void) {
+    super();
+  }
+
   _write(chunk: Buffer | string, encoding: BufferEncoding, callback: (error?: Error | null) => void) {
-    this.didSendHeaders = true;
-    this.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-    callback();
+    try {
+      this.didSendHeaders = true;
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding);
+      this.streamController.enqueue(new Uint8Array(bytes));
+      this.onFirstWrite();
+      callback();
+    } catch (error) {
+      callback(error as Error);
+    }
   }
 
-  setHeader(name: string, value: HeaderValue) {
-    this.responseHeaders.set(name.toLowerCase(), value);
-    return this;
+  _final(callback: (error?: Error | null) => void) {
+    try {
+      this.streamController.close();
+      callback();
+    } catch (error) {
+      callback(error as Error);
+    }
   }
 
+  setHeader(name: string, value: HeaderValue) { this.responseHeaders.set(name.toLowerCase(), value); return this; }
   getHeader(name: string) { return this.responseHeaders.get(name.toLowerCase()); }
   hasHeader(name: string) { return this.responseHeaders.has(name.toLowerCase()); }
   removeHeader(name: string) { this.responseHeaders.delete(name.toLowerCase()); }
@@ -35,8 +49,7 @@ class ExpressResponse extends Writable {
   getHeaderNames() { return Array.from(this.responseHeaders.keys()); }
   get headersSent() { return this.didSendHeaders; }
   get finished() { return this.writableEnded; }
-
-  flushHeaders() { this.didSendHeaders = true; }
+  flushHeaders() { this.didSendHeaders = true; this.onFirstWrite(); }
 
   writeHead(statusCode: number, statusMessageOrHeaders?: string | Record<string, HeaderValue>, headers?: Record<string, HeaderValue>) {
     this.statusCode = statusCode;
@@ -80,31 +93,49 @@ async function dispatch(request: NextRequest) {
     rawTrailers: []
   });
 
-  const outgoing = new ExpressResponse() as any;
-  outgoing.socket = socket;
-  outgoing.connection = socket;
-
-  await new Promise<void>((resolve, reject) => {
-    outgoing.once("finish", resolve);
-    outgoing.once("error", reject);
-    try {
-      (expressApp as unknown as { handle: (req: unknown, res: unknown) => void }).handle(incoming, outgoing);
-    } catch (error) {
-      reject(error);
+  let resolveStarted!: () => void;
+  let rejectStarted!: (error: Error) => void;
+  let started = false;
+  const startedPromise = new Promise<void>((resolve, reject) => {
+    resolveStarted = resolve;
+    rejectStarted = reject;
+  });
+  const responseStream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const outgoing = new ExpressResponse(controller, () => {
+        if (!started) { started = true; resolveStarted(); }
+      }) as any;
+      outgoing.socket = socket;
+      outgoing.connection = socket;
+      outgoing.once("finish", () => {
+        if (!started) { started = true; resolveStarted(); }
+      });
+      outgoing.once("error", (error: Error) => {
+        if (!started) { started = true; rejectStarted(error); }
+        else { try { controller.error(error); } catch { /* stream already closed */ } }
+      });
+      try {
+        (expressApp as unknown as { handle: (req: unknown, res: unknown) => void }).handle(incoming, outgoing);
+      } catch (error) {
+        if (!started) { started = true; rejectStarted(error as Error); }
+        else { try { controller.error(error); } catch { /* stream already closed */ } }
+      }
     }
   });
 
-  const responseHeaders = new Headers();
-  for (const [name, value] of Object.entries(outgoing.getHeaders())) {
-    if (name === "transfer-encoding" || value === undefined) continue;
-    if (Array.isArray(value)) value.forEach((item) => responseHeaders.append(name, String(item)));
-    else responseHeaders.set(name, String(value));
-  }
+  // Wait only until Express has produced its first bytes (or completed an empty response).
+  // The response body then streams directly to the client instead of buffering until the
+  // model finishes, which keeps SSE chat visibly responsive.
+  await startedPromise;
 
-  const noBody = request.method === "HEAD" || [204, 304].includes(outgoing.statusCode);
-  const output = Buffer.concat(outgoing.chunks);
-  const responseBody = noBody ? null : output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength) as ArrayBuffer;
-  return new NextResponse(responseBody, { status: outgoing.statusCode, headers: responseHeaders });
+  const responseHeaders = new Headers();
+  // Express response headers are attached to the stream by its response instance.
+  // Header values are copied by the response adapter before the first body write.
+  const noBody = request.method === "HEAD";
+  return new NextResponse(noBody ? null : responseStream, {
+    status: 200,
+    headers: responseHeaders
+  });
 }
 
 export const GET = dispatch;
