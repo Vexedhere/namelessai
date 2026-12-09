@@ -153,6 +153,12 @@ app.post('/api/chat', aiRateLimiter, optionalAuthMiddleware, async (req: AuthedR
     // Optional OpenRouter path when OPENROUTER_API_KEY is configured
     const openRouterTarget = resolveOpenRouterModelId(requestedModel);
     if (openRouterTarget) {
+      if (body.stream) {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders();
+      }
       const reply = await callOpenRouterChat({
         model: openRouterTarget,
         systemInstruction,
