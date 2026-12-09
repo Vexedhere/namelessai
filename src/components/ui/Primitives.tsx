@@ -133,25 +133,16 @@ export function ToggleSwitch({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-40 ${
-        checked
-          ? 'bg-violet-600 border-violet-500'
-          : 'bg-zinc-200 dark:bg-zinc-800 border-zinc-300 dark:border-white/10'
-      }`}
-    >
-      <span
-        className={`pointer-events-none block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform duration-150 ${
-          checked ? 'translate-x-4.5' : 'translate-x-0.5'
-        }`}
-      />
-    </button>
+    <div role="group" aria-label={label} className="inline-flex shrink-0 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-100 dark:bg-white/[0.04] p-0.5">
+      <button type="button" disabled={disabled} aria-pressed={checked} onClick={() => onChange(true)}
+        className={`min-w-10 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${checked ? 'bg-violet-600 text-white shadow-sm' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}>
+        On
+      </button>
+      <button type="button" disabled={disabled} aria-pressed={!checked} onClick={() => onChange(false)}
+        className={`min-w-10 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${!checked ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}>
+        Off
+      </button>
+    </div>
   );
 }
 
