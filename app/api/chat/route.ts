@@ -101,7 +101,17 @@ export async function POST(request: NextRequest) {
             stream: true,
             messages: [
               { role: "system", content: systemPrompt({ ...body, isIncognito: request.headers.get("x-nameless-incognito") === "true" }) },
-              ...messages.map((m) => ({ role: m.role, content: m.content || "" })),
+              ...messages.map((m) => ({
+                role: m.role,
+                content: [
+                  ...(m.attachments || []).map((attachment) =>
+                    attachment.textPreview
+                      ? `[Attached file: ${attachment.name || "file"}]\n${attachment.textPreview.slice(0, 24000)}`
+                      : `[Attached binary file: ${attachment.name || "file"} (${attachment.mimeType || "unknown type"})]`
+                  ),
+                  m.content || "",
+                ].filter(Boolean).join("\n\n"),
+              })),
             ],
           }),
         })
