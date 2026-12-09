@@ -1,0 +1,12 @@
+:root { color-scheme: dark; }
+html, body { background: #09090b !important; }
+button, [role="button"], textarea, input {
+  transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease !important;
+}
+button:hover, [role="button"]:hover, textarea:focus, input:focus {
+  box-shadow: 0 0 0 1px rgba(151,157,255,.24), 0 0 24px rgba(105,112,255,.13) !important;
+}
+::selection { background: rgba(125,132,255,.32); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
