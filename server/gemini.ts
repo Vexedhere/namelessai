@@ -147,10 +147,10 @@ export function resolveSafeGeminiModel(requestedModel?: string): string {
   switch (requestedModel) {
     case 'nameless-v5-swift':
     case 'gemini-3.1-flash-lite':
-      return 'gemini-3.1-flash-lite';
+      return 'gemini-3.5-flash-lite';
     case 'nameless-v5-deep':
     case 'gemini-4-neon':
-      return 'gemini-4-neon';
+      return 'gemini-3.8-flash';
     case 'nameless-v5-core':
     case 'gemini-4-hydrogen':
     default:
