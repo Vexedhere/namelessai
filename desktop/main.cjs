@@ -49,7 +49,7 @@ function createWindow() {
     ).catch(() => {});
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  mainWindow.webContents.on("will-navigate", (event, targetUrl) => {\n    try {\n      if (new URL(targetUrl).origin !== new URL(APP_URL).origin) {\n        event.preventDefault();\n        shell.openExternal(targetUrl);\n      }\n    } catch { event.preventDefault(); }\n  });\n\n  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://") || url.startsWith("mailto:")) shell.openExternal(url);
     return { action: "deny" };
   });
