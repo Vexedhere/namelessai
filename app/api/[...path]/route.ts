@@ -100,11 +100,13 @@ async function dispatch(request: NextRequest) {
     resolveStarted = resolve;
     rejectStarted = reject;
   });
+  let outgoingRef: ExpressResponse | null = null;
   const responseStream = new ReadableStream<Uint8Array>({
     start(controller) {
       const outgoing = new ExpressResponse(controller, () => {
         if (!started) { started = true; resolveStarted(); }
       }) as any;
+      outgoingRef = outgoing;
       outgoing.socket = socket;
       outgoing.connection = socket;
       outgoing.once("finish", () => {
@@ -129,13 +131,14 @@ async function dispatch(request: NextRequest) {
   await startedPromise;
 
   const responseHeaders = new Headers();
-  // Express response headers are attached to the stream by its response instance.
-  // Header values are copied by the response adapter before the first body write.
-  const noBody = request.method === "HEAD";
-  return new NextResponse(noBody ? null : responseStream, {
-    status: 200,
-    headers: responseHeaders
-  });
+  for (const [name, value] of Object.entries(outgoingRef?.getHeaders() || {})) {
+    if (name === "transfer-encoding" || value === undefined) continue;
+    if (Array.isArray(value)) value.forEach((item) => responseHeaders.append(name, String(item)));
+    else responseHeaders.set(name, String(value));
+  }
+  const status = outgoingRef?.statusCode || 200;
+  const noBody = request.method === "HEAD" || [204, 304].includes(status);
+  return new NextResponse(noBody ? null : responseStream, { status, headers: responseHeaders });
 }
 
 export const GET = dispatch;
