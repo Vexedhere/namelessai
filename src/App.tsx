@@ -202,12 +202,16 @@ export default function App() {
     } else {
       html.classList.remove('dark');
     }
+    html.dataset.accent = settings.avatarStyle;
+    html.dataset.fontSize = settings.fontSize;
+    html.dataset.compact = settings.compactMode ? 'true' : 'false';
+    html.dataset.reducedMotion = settings.reducedMotion ? 'true' : 'false';
     if (settings.highContrastFocus) {
       html.classList.add('high-contrast-focus');
     } else {
       html.classList.remove('high-contrast-focus');
     }
-  }, [settings.theme, settings.highContrastFocus]);
+  }, [settings.theme, settings.highContrastFocus, settings.avatarStyle, settings.fontSize, settings.compactMode, settings.reducedMotion]);
 
   // Fetch server-available models
   useEffect(() => {
