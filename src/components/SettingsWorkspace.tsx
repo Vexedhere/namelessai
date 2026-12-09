@@ -264,6 +264,28 @@ export function SettingsWorkspace({
                   </div>
                 </div>
 
+                <div className="p-4 border-t border-zinc-200 dark:border-white/[0.07]">
+                  <div className="mb-3">
+                    <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">Interface Accent</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">Changes the active accent throughout NamelessAI</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {AVATAR_OPTIONS.map((accent) => {
+                      const swatches: Record<AvatarStyle, string> = {
+                        violet: 'bg-violet-500', obsidian: 'bg-zinc-500', graphite: 'bg-slate-400',
+                        emerald: 'bg-emerald-500', amber: 'bg-amber-500',
+                      };
+                      return (
+                        <button key={accent} type="button" aria-pressed={settings.avatarStyle === accent}
+                          onClick={() => onUpdateSettings({ avatarStyle: accent })}
+                          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs capitalize transition-colors ${settings.avatarStyle === accent ? 'border-violet-500 bg-violet-500/10 text-zinc-950 dark:text-white' : 'border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/5'}`}>
+                          <span className={`h-3 w-3 rounded-full ${swatches[accent]}`} />{accent}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="p-4 flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
