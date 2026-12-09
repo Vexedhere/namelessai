@@ -247,7 +247,7 @@ app.post('/api/chat', aiRateLimiter, optionalAuthMiddleware, async (req: AuthedR
     });
 
     const candidateModels = Array.from(
-      new Set([geminiModel, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.1-flash-lite'])
+      new Set([geminiModel, 'gemini-3.8-flash'])
     );
 
     if (body.stream) {
