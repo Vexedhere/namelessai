@@ -150,11 +150,11 @@ export function resolveSafeGeminiModel(requestedModel?: string): string {
       return 'gemini-3.5-flash-lite';
     case 'nameless-v5-deep':
     case 'gemini-4-neon':
-      return 'gemini-3.8-flash';
+      return 'gemini-4-hydrogen';
     case 'nameless-v5-core':
     case 'gemini-4-hydrogen':
     default:
-      return 'gemini-4-hydrogen';
+      return 'gemini-3.8-flash';
   }
 }
 
