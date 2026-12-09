@@ -88,7 +88,7 @@ async function dispatch(request: NextRequest) {
     outgoing.once("finish", resolve);
     outgoing.once("error", reject);
     try {
-      expressApp.handle(incoming, outgoing);
+      (expressApp as unknown as { handle: (req: unknown, res: unknown) => void }).handle(incoming, outgoing);
     } catch (error) {
       reject(error);
     }
