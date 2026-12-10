@@ -1,5 +1,7 @@
 export type WorkspaceTab =
   | 'chat'
+  | 'learn'
+  | 'play'
   | 'agent'
   | 'pdf'
   | 'library'

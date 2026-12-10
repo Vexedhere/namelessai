@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   Bot,
+  BookOpen,
+  Gamepad2,
   EyeOff,
   FileText,
   FolderOpen,
@@ -43,6 +45,8 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'chat', label: 'Chat', icon: MessageSquare },
+  { id: 'learn', label: 'Nameless English', icon: BookOpen },
+  { id: 'play', label: 'Play & Learn', icon: Gamepad2 },
   { id: 'agent', label: 'Agent Mode', icon: Bot },
   { id: 'voice', label: 'Voice Live', icon: Mic },
   { id: 'pdf', label: 'PDF Studio', icon: FileText },

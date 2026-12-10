@@ -41,6 +41,8 @@ import { Sidebar } from './components/Sidebar';
 import { WorkspaceParticles } from './components/ui/ParticleCanvas';
 import { ConfirmDialog, ToastContainer } from './components/ui/Primitives';
 import { VoiceWorkspace } from './components/VoiceWorkspace';
+import { LearnWorkspace } from './components/LearnWorkspace';
+import { PlayWorkspace } from './components/PlayWorkspace';
 
 const LOCAL_SETTINGS_KEY = 'namelessai_v53_prefs';
 
@@ -128,6 +130,8 @@ function playSubtleChime() {
 
 const TAB_LABELS: Record<WorkspaceTab, string> = {
   chat: 'Chat',
+  learn: 'Nameless English',
+  play: 'Play & Learn',
   agent: 'Agent Mode',
   pdf: 'PDF Studio',
   library: 'Library',
@@ -687,7 +691,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {(activeTab === 'chat' || activeTab === 'agent' || activeTab === 'pdf' || activeTab === 'voice') && (
+            {(activeTab === 'chat' || activeTab === 'learn' || activeTab === 'agent' || activeTab === 'pdf' || activeTab === 'voice') && (
               <select
                 aria-label="Select AI model"
                 value={selectedModel}
@@ -747,6 +751,17 @@ export default function App() {
               onNotify={notify}
             />
           )}
+
+          {activeTab === 'learn' && (
+            <LearnWorkspace
+              settings={settings}
+              selectedModel={selectedModel}
+              incognito={incognito}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'play' && <PlayWorkspace />}
 
           {activeTab === 'agent' && (
             <AgentWorkspace
