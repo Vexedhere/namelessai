@@ -344,7 +344,7 @@ export async function transcribeAudioBuffer(params: {
     }
     const form = new FormData();
     form.append('model', process.env.OPENROUTER_LEARN_STT_MODEL || 'openai/whisper-large-v3');
-    form.append('language', params.language === 'te-IN' ? 'te' : 'en');
+    // Let Whisper auto-detect Telugu, English, and mixed Telugu-English speech.
     form.append('file', new Blob([bytes], { type: params.mimeType || 'audio/webm' }), 'nameless-english-audio.webm');
     const response = await fetch('https://openrouter.ai/api/v1/audio/transcriptions', {
       method: 'POST',
