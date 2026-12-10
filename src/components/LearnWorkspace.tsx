@@ -219,12 +219,14 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
   const startSession = async () => {
     setError('');
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      mediaRef.current = media;
       const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextClass) throw new Error('This browser does not support live audio.');
+      // Unlock Web Audio immediately inside the Start button gesture, before permission prompts.
       const context = new AudioContextClass();
+      audioContextRef.current = context;
       await context.resume();
+      const media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      mediaRef.current = media;
       const source = context.createMediaStreamSource(media);
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
@@ -234,7 +236,6 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
       silentGain.gain.value = 0;
       analyser.connect(silentGain);
       silentGain.connect(context.destination);
-      audioContextRef.current = context;
       analyserRef.current = analyser;
       sessionRef.current = true;
       setSession(true);
@@ -244,6 +245,8 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
     } catch (err) {
       mediaRef.current?.getTracks().forEach((track) => track.stop());
       mediaRef.current = null;
+      void audioContextRef.current?.close();
+      audioContextRef.current = null;
       setError(err instanceof Error ? err.message : 'Please allow microphone access to start your voice session.');
     }
   };
