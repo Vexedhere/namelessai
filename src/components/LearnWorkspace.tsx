@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, AudioLines, BookOpen, Check, ChevronRight, Mic, MicOff, MessageCircle, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import { ArrowRight, AudioLines, BookOpen, Check, ChevronRight, Mic, MicOff, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
 import { speakVoiceApi, streamChatCompletion, transcribeVoiceApi } from '../lib/api';
 import type { UserSettings } from '../types';
 
@@ -29,7 +29,6 @@ export function LearnWorkspace({ settings, selectedModel, incognito, onNotify }:
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState('');
-  const [showHint, setShowHint] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -136,6 +135,7 @@ export function LearnWorkspace({ settings, selectedModel, incognito, onNotify }:
   };
 
   const reset = () => {
+    if (recorder.current) recorder.current.onstop = null;
     recorder.current?.stop();
     stream.current?.getTracks().forEach((track) => track.stop());
     setTurns([{ role: 'assistant', text: STARTER }]);

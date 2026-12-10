@@ -14,7 +14,7 @@ export function PlayWorkspace() {
   const [choice, setChoice] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
-  const [streak, setStreak] = useState(() => Number(localStorage.getItem('nameless_play_streak') || 0));
+  const [streak, setStreak] = useState(() => typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem('nameless_play_streak') || 0));
   const question = QUESTIONS[index];
   const progress = useMemo(() => Math.round(((index + (choice !== null || finished ? 1 : 0)) / QUESTIONS.length) * 100), [index, choice, finished]);
 
