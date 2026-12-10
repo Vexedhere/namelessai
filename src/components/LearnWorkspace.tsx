@@ -41,6 +41,7 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const rafRef = useRef<number>(0);
   const silenceSinceRef = useRef<number | null>(null);
+  const speechStartedRef = useRef<number | null>(null);
   const heardSpeechRef = useRef(false);
   const startedAtRef = useRef(0);
   const startListeningRef = useRef<() => void>(() => {});
@@ -80,6 +81,7 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
       chunks.current = [];
       heardSpeechRef.current = false;
       silenceSinceRef.current = null;
+      speechStartedRef.current = null;
       startedAtRef.current = Date.now();
       rec.ondataavailable = (event) => { if (event.data.size > 0) chunks.current.push(event.data); };
       rec.onerror = () => setError('Microphone recording failed. Please check your microphone and try again.');
@@ -122,11 +124,18 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
           for (let i = 0; i < samples.length; i++) { const value = (samples[i] - 128) / 128; sum += value * value; }
           const rms = Math.sqrt(sum / samples.length);
           const now = Date.now();
-          if (rms > 0.022) { heardSpeechRef.current = true; silenceSinceRef.current = null; }
-          else if (heardSpeechRef.current && silenceSinceRef.current === null) silenceSinceRef.current = now;
-          const silenceDone = silenceSinceRef.current !== null && now - silenceSinceRef.current > 1150;
-          const maxLength = now - startedAtRef.current > 18000;
-          if ((silenceDone && now - startedAtRef.current > 700) || maxLength) rec.stop();
+          // Calibrated permissive VAD: laptop microphones often produce RMS below 0.02.
+          if (rms > 0.008) {
+            if (speechStartedRef.current === null) speechStartedRef.current = now;
+            if (now - speechStartedRef.current > 180) heardSpeechRef.current = true;
+            silenceSinceRef.current = null;
+          } else {
+            speechStartedRef.current = null;
+            if (heardSpeechRef.current && silenceSinceRef.current === null) silenceSinceRef.current = now;
+          }
+          const silenceDone = silenceSinceRef.current !== null && now - silenceSinceRef.current > 1500;
+          const maxLength = now - startedAtRef.current > 22000;
+          if ((silenceDone && now - startedAtRef.current > 900) || maxLength) rec.stop();
           else rafRef.current = requestAnimationFrame(monitor);
         };
         rafRef.current = requestAnimationFrame(monitor);
@@ -213,12 +222,18 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
       source.connect(analyser);
+      // Keep the analyser in the audio graph without feeding microphone audio to speakers.
+      const silentGain = context.createGain();
+      silentGain.gain.value = 0;
+      analyser.connect(silentGain);
+      silentGain.connect(context.destination);
       audioContextRef.current = context;
       analyserRef.current = analyser;
       sessionRef.current = true;
       setSession(true);
       setMuted(false);
-      startListeningRef.current();
+      // Let the tutor welcome the learner before opening the microphone loop.
+      await speak('Hey! Welcome to Nameless English. Shall we start our session today? We can practise slowly, in English or Telugu. Tell me, how are you feeling today?');
     } catch (err) {
       mediaRef.current?.getTracks().forEach((track) => track.stop());
       mediaRef.current = null;
