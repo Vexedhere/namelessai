@@ -92,6 +92,7 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
           if (sessionRef.current) window.setTimeout(() => startListeningRef.current(), 250);
           return;
         }
+        setBusy(true);
         try {
           const base64 = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
@@ -100,9 +101,11 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
             reader.readAsDataURL(blob);
           });
           const transcript = await transcribeVoiceApi({ base64Audio: base64, mimeType: blob.type || 'audio/webm', language: 'te-IN', incognito });
+          setBusy(false);
           if (transcript.trim()) await handleTranscript(transcript);
           else if (sessionRef.current) startListeningRef.current();
         } catch (err) {
+          setBusy(false);
           setError(err instanceof Error ? err.message : 'OpenRouter could not understand that audio.');
           if (sessionRef.current) window.setTimeout(() => startListeningRef.current(), 700);
         }
