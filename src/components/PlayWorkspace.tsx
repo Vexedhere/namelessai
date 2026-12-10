@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Brain, CheckCircle2, Flame, Lightbulb, RotateCcw, Sparkles, Trophy, XCircle } from 'lucide-react';
 
 type QuizQuestion = { prompt: string; options: string[]; answer: number; why: string };
@@ -39,7 +39,8 @@ function createRound(previous: QuizQuestion[] = []): QuizQuestion[] {
 }
 
 export function PlayWorkspace() {
-  const [questions, setQuestions] = useState<QuizQuestion[]>(() => createRound());
+  const [questions, setQuestions] = useState<QuizQuestion[]>(() => QUESTION_BANK.slice(0, 5));
+  useEffect(() => { setQuestions(createRound()); }, []);
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [score, setScore] = useState(0);
