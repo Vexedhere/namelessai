@@ -32,7 +32,7 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
   const recorder = useRef<MediaRecorder | null>(null);
   const mediaRef = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const turnsRef = useRef<Turn[]>([]);
   const sessionRef = useRef(false);
   const mutedRef = useRef(false);
@@ -57,7 +57,8 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
       recorder.current.stop();
     }
     mediaRef.current?.getTracks().forEach((track) => track.stop());
-    audioRef.current?.pause();
+    try { audioSourceRef.current?.stop(); } catch { /* source may already have ended */ }
+    audioSourceRef.current = null;
     void audioContextRef.current?.close();
   }, []);
 
@@ -148,25 +149,31 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
 
   const speak = async (text: string) => {
     try {
+      const context = audioContextRef.current;
+      if (!context) throw new Error('Audio session is not ready. End the session and start again.');
       setSpeaking(true);
+      await context.resume();
       const audio = await speakVoiceApi({ text: text.slice(0, 1100), voiceName: settings.voiceName, language: 'te-IN', incognito });
-      const player = new Audio(`data:${audio.mimeType};base64,${audio.base64Wav}`);
-      audioRef.current = player;
-      player.onended = () => {
+      if (!audio.base64Wav) throw new Error('The speech service returned an empty audio response.');
+      const binary = atob(audio.base64Wav);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const audioBuffer = await context.decodeAudioData(bytes.buffer.slice(0));
+      if (!sessionRef.current) { setSpeaking(false); return; }
+      const source = context.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(context.destination);
+      audioSourceRef.current = source;
+      source.onended = () => {
+        if (audioSourceRef.current === source) audioSourceRef.current = null;
         setSpeaking(false);
-        audioRef.current = null;
         if (sessionRef.current && !mutedRef.current) window.setTimeout(() => startListeningRef.current(), 300);
       };
-      player.onerror = () => {
-        setSpeaking(false);
-        audioRef.current = null;
-        if (sessionRef.current && !mutedRef.current) startListeningRef.current();
-      };
-      await player.play();
+      source.start(0);
     } catch (err) {
       setSpeaking(false);
-      onNotify('warning', 'Voice response unavailable', err instanceof Error ? err.message : 'Check your OpenRouter speech model configuration.');
-      if (sessionRef.current && !mutedRef.current) startListeningRef.current();
+      onNotify('error', 'Could not play the voice reply', err instanceof Error ? err.message : 'Check the OpenRouter speech model and API key.');
+      if (sessionRef.current && !mutedRef.current) window.setTimeout(() => startListeningRef.current(), 500);
     }
   };
 
@@ -255,8 +262,8 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
     }
     mediaRef.current?.getTracks().forEach((track) => track.stop());
     mediaRef.current = null;
-    audioRef.current?.pause();
-    audioRef.current = null;
+    try { audioSourceRef.current?.stop(); } catch { /* source may already have ended */ }
+    audioSourceRef.current = null;
     void audioContextRef.current?.close();
     audioContextRef.current = null;
     analyserRef.current = null;
@@ -323,7 +330,7 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3 border-t border-zinc-200/70 pt-5 dark:border-white/[0.07]">
             <button onClick={() => setCaptions((value) => !value)} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-white/[0.05]"><BookOpen className="h-3.5 w-3.5" /> {captions ? 'Hide captions' : 'Optional captions'}</button>
             <button onClick={reset} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-white/[0.05]"><RotateCcw className="h-3.5 w-3.5" /> New session</button>
-            {speaking && <button onClick={() => { audioRef.current?.pause(); setSpeaking(false); if (sessionRef.current && !mutedRef.current) startListeningRef.current(); }} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-white/[0.05]"><VolumeX className="h-3.5 w-3.5" /> Stop reply</button>}
+            {speaking && <button onClick={() => { try { audioSourceRef.current?.stop(); } catch { /* source may already have ended */ } audioSourceRef.current = null; setSpeaking(false); if (sessionRef.current && !mutedRef.current) startListeningRef.current(); }} className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-white/[0.05]"><VolumeX className="h-3.5 w-3.5" /> Stop reply</button>}
           </div>
           {captions && <div ref={scrollRef} className="mt-5 max-h-56 w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 text-left dark:border-white/[0.07] dark:bg-white/[0.03]">
             {turns.length === 0 && <p className="text-center text-xs text-zinc-400">Your live conversation captions will appear here.</p>}
