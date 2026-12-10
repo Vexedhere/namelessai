@@ -64,7 +64,7 @@ const app = express();
 
 app.disable('x-powered-by');
 app.use(securityHeadersMiddleware);
-app.use(express.json({ limit: '14mb' }));
+app.use(express.json({ limit: '18mb' }));
 
 const upload = multer({
   storage: multer.memoryStorage(),

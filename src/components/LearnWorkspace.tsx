@@ -29,8 +29,6 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState('');
   const [captions, setCaptions] = useState(false);
-  const [lastHeard, setLastHeard] = useState('');
-  const [lastReply, setLastReply] = useState(STARTER);
   const recorder = useRef<MediaRecorder | null>(null);
   const mediaRef = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -73,7 +71,6 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
   const handleTranscript = async (transcript: string) => {
     const clean = transcript.trim();
     if (!clean || busy) return;
-    setLastHeard(clean);
     setError('');
     const next = [...turnsRef.current, { role: 'user' as const, text: clean }];
     turnsRef.current = next;
@@ -96,7 +93,6 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
       const completed = [...next, { role: 'assistant' as const, text: answer }];
       turnsRef.current = completed;
       setTurns(completed);
-      setLastReply(answer);
       await speak(answer);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not reach Nameless English through OpenRouter.');
@@ -158,8 +154,6 @@ export function LearnWorkspace({ settings, incognito, onNotify }: {
     audioRef.current = null;
     turnsRef.current = [];
     setTurns([]);
-    setLastHeard('');
-    setLastReply(STARTER);
     setListening(false);
     setSpeaking(false);
     setBusy(false);

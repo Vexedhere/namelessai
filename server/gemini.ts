@@ -378,7 +378,7 @@ export async function synthesizeSpeechWav(params: {
   language: VoiceLanguage;
 }): Promise<{ base64Wav: string; mimeType: string }> {
   const cleanText = params.text
-    .replace(/```[\\s\\S]*?```/g, ' (code snippet omitted) ')
+    .replace(/```[\s\S]*?```/g, ' (code snippet omitted) ')
     .replace(/[#*_\x60>]/g, '')
     .trim()
     .slice(0, 1100);
