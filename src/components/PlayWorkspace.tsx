@@ -1,22 +1,52 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Brain, CheckCircle2, Flame, Lightbulb, RotateCcw, Sparkles, Trophy, XCircle } from 'lucide-react';
 
-const QUESTIONS = [
+type QuizQuestion = { prompt: string; options: string[]; answer: number; why: string };
+
+const QUESTION_BANK: QuizQuestion[] = [
   { prompt: 'Choose the natural sentence.', options: ['I am having 16 years.', 'I am 16 years old.', 'I have 16 years old.'], answer: 1, why: 'Age is expressed with “I am … years old”.' },
   { prompt: 'What is the opposite of “generous”?', options: ['Selfish', 'Helpful', 'Kind'], answer: 0, why: '“Selfish” means unwilling to share or give.' },
   { prompt: 'Complete: She ___ to college every day.', options: ['go', 'going', 'goes'], answer: 2, why: 'With he, she or it in the simple present, use “goes”.' },
   { prompt: 'Which is a polite request?', options: ['Give me water.', 'Could I have some water, please?', 'Water now.'], answer: 1, why: '“Could I have…?” is a polite way to ask.' },
   { prompt: 'Choose the correct past tense.', options: ['I goed home.', 'I went home.', 'I go home yesterday.'], answer: 1, why: '“Went” is the past tense of “go”.' },
+  { prompt: 'Choose the correct article: I saw ___ elephant.', options: ['a', 'an', 'the'], answer: 1, why: 'Use “an” before a vowel sound.' },
+  { prompt: 'Which word means “very tired”?', options: ['Exhausted', 'Excited', 'Curious'], answer: 0, why: '“Exhausted” means extremely tired.' },
+  { prompt: 'Complete: They have lived here ___ 2020.', options: ['for', 'since', 'from'], answer: 1, why: 'Use “since” with a starting point in time.' },
+  { prompt: 'Choose the correct spelling.', options: ['Definately', 'Definitely', 'Definitly'], answer: 1, why: 'The correct spelling is “definitely”.' },
+  { prompt: 'Which sentence is in the future tense?', options: ['I visited tomorrow.', 'I visit yesterday.', 'I will visit tomorrow.'], answer: 2, why: '“Will visit” expresses a future action.' },
+  { prompt: 'Choose the synonym of “rapid”.', options: ['Slow', 'Quick', 'Quiet'], answer: 1, why: '“Rapid” means fast or quick.' },
+  { prompt: 'Complete: If it rains, we ___ indoors.', options: ['stay', 'stayed', 'staying'], answer: 0, why: 'In a first conditional, use present simple after “if”.' },
+  { prompt: 'Which is a question tag? “You are ready, ___?”', options: ['are you', 'aren’t you', 'isn’t it'], answer: 1, why: 'A positive statement usually takes a negative tag.' },
+  { prompt: 'Choose the correct preposition: good ___ mathematics.', options: ['in', 'at', 'on'], answer: 1, why: 'The natural phrase is “good at”.' },
+  { prompt: 'What is the plural of “child”?', options: ['Childs', 'Childes', 'Children'], answer: 2, why: '“Children” is the irregular plural of “child”.' },
+  { prompt: 'Choose the correct sentence.', options: ['She doesn’t like tea.', 'She don’t likes tea.', 'She doesn’t likes tea.'], answer: 0, why: 'After “doesn’t”, use the base verb “like”.' },
+  { prompt: 'What does “borrow” mean?', options: ['Give something forever', 'Take something temporarily', 'Buy something'], answer: 1, why: 'To borrow is to take something and return it later.' },
+  { prompt: 'Complete: I have ___ finished my homework.', options: ['yet', 'already', 'tomorrow'], answer: 1, why: '“Already” means something has happened before now.' },
+  { prompt: 'Which word is an adjective?', options: ['Beautiful', 'Quickly', 'Happiness'], answer: 0, why: '“Beautiful” describes a noun, so it is an adjective.' },
+  { prompt: 'Choose the correct comparative form of “good”.', options: ['Gooder', 'More good', 'Better'], answer: 2, why: '“Better” is the irregular comparative of “good”.' },
+  { prompt: 'Which phrase is best when you do not understand?', options: ['Say again fast.', 'Could you explain that, please?', 'I no understand.'], answer: 1, why: 'This is a polite and natural way to ask for clarification.' },
+  { prompt: 'Complete: Neither of the answers ___ correct.', options: ['are', 'is', 'be'], answer: 1, why: '“Neither” is treated as singular in standard usage.' },
+  { prompt: 'What is the opposite of “ancient”?', options: ['Modern', 'Historic', 'Old'], answer: 0, why: '“Modern” means relating to the present or recent times.' },
+  { prompt: 'Choose the correct reported speech: He said, “I am busy.”', options: ['He said he is busy.', 'He said he was busy.', 'He said I was busy.'], answer: 1, why: 'In reported speech, “am” commonly shifts back to “was”.' },
+  { prompt: 'Complete: The book ___ I borrowed was interesting.', options: ['who', 'where', 'that'], answer: 2, why: 'Use “that” or “which” to refer to a thing.' },
 ];
 
+function createRound(previous: QuizQuestion[] = []): QuizQuestion[] {
+  const previousPrompts = new Set(previous.map((question) => question.prompt));
+  const fresh = QUESTION_BANK.filter((question) => !previousPrompts.has(question.prompt));
+  const pool = fresh.length >= 5 ? fresh : QUESTION_BANK;
+  return [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
+}
+
 export function PlayWorkspace() {
+  const [questions, setQuestions] = useState<QuizQuestion[]>(() => createRound());
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
   const [streak, setStreak] = useState(() => typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem('nameless_play_streak') || 0));
-  const question = QUESTIONS[index];
-  const progress = useMemo(() => Math.round(((index + (choice !== null || finished ? 1 : 0)) / QUESTIONS.length) * 100), [index, choice, finished]);
+  const question = questions[index];
+  const progress = useMemo(() => Math.round(((index + (choice !== null || finished ? 1 : 0)) / questions.length) * 100), [index, choice, finished]);
 
   const answer = (option: number) => {
     if (choice !== null) return;
@@ -24,7 +54,7 @@ export function PlayWorkspace() {
     if (option === question.answer) setScore((value) => value + 1);
   };
   const next = () => {
-    if (index === QUESTIONS.length - 1) {
+    if (index === questions.length - 1) {
       setFinished(true);
       const nextStreak = streak + 1;
       setStreak(nextStreak);
@@ -34,7 +64,7 @@ export function PlayWorkspace() {
       setChoice(null);
     }
   };
-  const restart = () => { setIndex(0); setChoice(null); setScore(0); setFinished(false); };
+  const restart = () => { setQuestions((previous) => createRound(previous)); setIndex(0); setChoice(null); setScore(0); setFinished(false); };
 
   return (
     <div className="h-full overflow-y-auto px-4 py-6 sm:px-6">
