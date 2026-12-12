@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Type, ai, generateStructuredPdfDraft, resolveOpenRouterModel } from './gemini.ts';
+import { Type, ai, generateStructuredPdfDraft, resolveOpenRouterModel } from './openrouter.ts';
 import type { AgentRun, AgentStep, AgentStepRisk, AgentToolName } from '../src/types.ts';
 
 import { renderA4Pdf } from './pdfGenerator.ts';
