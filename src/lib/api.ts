@@ -419,20 +419,6 @@ export async function speakVoiceApi(params: {
 }
 
 
-export async function createLiveVoiceToken(params: {
-  aiName: string;
-  language: VoiceLanguage;
-  voiceName: VoiceName;
-  incognito: boolean;
-}): Promise<{ token: string; model: string }> {
-  const headers = await buildHeaders({ incognito: params.incognito });
-  const res = await fetch('/api/voice/live-token', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(params),
-  });
-  return parseResponse(res);
-}
 
 // --- Google Workspace Plugins (Gmail & Drive) ---
 
