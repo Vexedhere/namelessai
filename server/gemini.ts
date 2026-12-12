@@ -337,45 +337,74 @@ export async function transcribeAudioBuffer(params: {
   mimeType: string;
   language: VoiceLanguage;
 }): Promise<string> {
-  if (process.env.OPENROUTER_API_KEY) {
-    const bytes = Buffer.from(params.base64Audio, 'base64');
-    if (!bytes.length || bytes.length > 12 * 1024 * 1024) {
-      throw new Error('Audio must be non-empty and smaller than 12 MB.');
-    }
-    const form = new FormData();
-    form.append('model', process.env.OPENROUTER_LEARN_STT_MODEL || 'openai/whisper-large-v3');
-    // Let Whisper auto-detect Telugu, English, and mixed Telugu-English speech.
-    form.append('file', new Blob([bytes], { type: params.mimeType || 'audio/webm' }), 'nameless-english-audio.webm');
-    const response = await fetch('https://openrouter.ai/api/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
-      body: form,
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`OpenRouter transcription failed (${response.status}): ${detail.slice(0, 240)}`);
-    }
-    const result = await response.json() as { text?: string };
-    return (result.text || '').trim();
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is required for voice transcription.');
+  const bytes = Buffer.from(params.base64Audio, 'base64');
+  if (!bytes.length || bytes.length > 12 * 1024 * 1024) {
+    throw new Error('Audio must be non-empty and smaller than 12 MB.');
   }
-
-  if (!process.env.GEMINI_API_KEY) throw new Error('Configure OPENROUTER_API_KEY to enable Nameless English voice learning.');
-  const langLabel = params.language === 'te-IN' ? 'Telugu (or Telugu-English)' : 'English';
-  const response = await ai.models.generateContent({
-    model: 'gemini-3.5-transcribe',
-    contents: { parts: [
-      { inlineData: { mimeType: params.mimeType || 'audio/webm', data: params.base64Audio } },
-      { text: `Transcribe this spoken audio accurately in ${langLabel}. Output only the clean transcript text without commentary.` },
-    ] },
+  const form = new FormData();
+  form.append('model', process.env.OPENROUTER_LEARN_STT_MODEL || 'openai/whisper-large-v3');
+  form.append('file', new Blob([bytes], { type: params.mimeType || 'audio/webm' }), 'nameless-voice-audio.webm');
+  const response = await fetch('https://openrouter.ai/api/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body: form,
+    signal: AbortSignal.timeout(45_000),
   });
-  return (response.text || '').trim();
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`OpenRouter transcription failed (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  const result = await response.json() as { text?: string };
+  return (result.text || '').trim();
 }
 
 export async function synthesizeSpeechWav(params: {
   text: string;
   voiceName: VoiceName;
   language: VoiceLanguage;
+}): Promise<{ base64Wav: string; mimeType: string }> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is required for voice generation.');
+  const cleanText = params.text
+    .replace(/```[\\s\\S]*?```/g, ' (code snippet omitted) ')
+    .replace(/[#*_\\x60>]/g, '')
+    .trim()
+    .slice(0, 1100);
+  if (!cleanText) throw new Error('There is no speech text to synthesize.');
+
+  const model = process.env.OPENROUTER_LEARN_TTS_MODEL || 'google/gemini-3.8-flash-lite-tts';
+  const validVoices = new Set<VoiceName>(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
+  const voice = process.env.OPENROUTER_LEARN_TTS_VOICE || (validVoices.has(params.voiceName) ? params.voiceName : 'Kore');
+  const response = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.APP_URL || 'https://app.namelesslabs.in.net',
+      'X-Title': 'NamelessAI Voice',
+    },
+    body: JSON.stringify({
+      model,
+      input: cleanText,
+      voice,
+      response_format: 'wav',
+      instructions: params.language === 'te-IN'
+        ? 'Speak fluent, natural conversational Telugu from Andhra Pradesh or Telangana, with clear Indian English when English words appear. Warm, encouraging voice. Do not sound like a formal news reader.'
+        : 'Speak warm, clear, natural Indian English. Friendly and conversational.',
+    }),
+    signal: AbortSignal.timeout(55_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`OpenRouter speech generation failed (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  const mimeType = response.headers.get('content-type')?.split(';')[0] || 'audio/wav';
+  if (!mimeType.startsWith('audio/')) throw new Error(`OpenRouter returned unexpected speech content: ${mimeType}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length) throw new Error('OpenRouter returned an empty speech response.');
+  return { base64Wav: bytes.toString('base64'), mimeType };
 }): Promise<{ base64Wav: string; mimeType: string }> {
   const cleanText = params.text
     .replace(/```[\s\S]*?```/g, ' (code snippet omitted) ')
