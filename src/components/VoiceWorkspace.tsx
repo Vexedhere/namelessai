@@ -239,8 +239,9 @@ export function VoiceWorkspace({
       mediaRecorderRef.current = recorder;
       recorder.start();
       setOrbState('listening');
-      setLiveStatus(
-        settings.voiceLanguage === 'te-IN'
+      setLiveStatus(liveModeRef.current
+        ? 'Live · listening — speak naturally'
+        : settings.voiceLanguage === 'te-IN'
           ? 'Listening (Telugu / English)... Tap orb again to send'
           : 'Listening... Tap orb again to send'
       );
@@ -294,7 +295,8 @@ export function VoiceWorkspace({
 
       if (!userText.trim()) {
         setOrbState('idle');
-        setLiveStatus('No speech detected. Tap to try again.');
+        setLiveStatus(liveModeRef.current ? 'No speech detected — listening again' : 'No speech detected. Tap to try again.');
+        if (liveModeRef.current) window.setTimeout(() => { if (liveModeRef.current) void startListening(); }, 250);
         return;
       }
 
