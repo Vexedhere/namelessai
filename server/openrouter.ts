@@ -14,10 +14,36 @@ function flattenContents(contents: any): string {
   return String(contents || '');
 }
 
+function toOpenRouterContent(contents: any): string | Array<Record<string, any>> {
+  const parts: any[] = typeof contents === 'string'
+    ? [{ text: contents }]
+    : Array.isArray(contents)
+      ? contents.flatMap((item) => Array.isArray(item?.parts) ? item.parts : typeof item === 'string' ? [{ text: item }] : [])
+      : Array.isArray(contents?.parts) ? contents.parts : [];
+
+  if (!parts.length) return flattenContents(contents);
+  return parts.flatMap((part) => {
+    if (typeof part?.text === 'string' && part.text) return [{ type: 'text', text: part.text }];
+    const media = part?.inlineData;
+    if (!media?.data || !media?.mimeType) return [];
+    const mime = String(media.mimeType).toLowerCase();
+    if (mime.startsWith('image/')) {
+      return [{ type: 'image_url', image_url: { url: `data:${mime};base64,${media.data}` } }];
+    }
+    if (mime === 'application/pdf') {
+      return [{ type: 'file', file: { filename: 'attachment.pdf', file_data: `data:application/pdf;base64,${media.data}` } }];
+    }
+    if (mime.startsWith('audio/')) {
+      return [{ type: 'input_audio', input_audio: { data: media.data, format: mime.split('/')[1].split(';')[0] } }];
+    }
+    return [{ type: 'text', text: `[Attached media: ${mime}]` }];
+  });
+}
+
 async function openRouterCompletion(args: any): Promise<{ text: string }> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured on the server.');
-  const contents = flattenContents(args.contents);
+  const contents = toOpenRouterContent(args.contents);
   const system = typeof args.config?.systemInstruction === 'string'
     ? args.config.systemInstruction
     : flattenContents(args.config?.systemInstruction);
