@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Type, ai, generateStructuredPdfDraft, resolveSafeGeminiModel } from './gemini.ts';
+import { Type, ai, generateStructuredPdfDraft, resolveOpenRouterModel } from './gemini.ts';
 import type { AgentRun, AgentStep, AgentStepRisk, AgentToolName } from '../src/types.ts';
 
 import { renderA4Pdf } from './pdfGenerator.ts';
@@ -50,7 +50,7 @@ export async function createAgentExecutionPlan(params: {
 }): Promise<AgentRun> {
   if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing on the server.');
 
-  const model = resolveSafeGeminiModel(params.model);
+  const model = resolveOpenRouterModel(params.model);
   const availableToolsContext = `
 Available tools:
 - analyze_goal: Reason, synthesize research, draft content, or verify results. Params: { "prompt": string }
@@ -207,7 +207,7 @@ export async function executeAgentStep(params: {
       case 'analyze_goal': {
         const prompt = String(step.params.prompt || step.description || step.title);
         const res = await ai.models.generateContent({
-          model: resolveSafeGeminiModel(params.model),
+          model: resolveOpenRouterModel(params.model),
           contents: [
             params.priorContext ? `Prior step context:\n${params.priorContext}\n\n` : '',
             `Task step: ${step.title}\nInstructions: ${prompt}`,
