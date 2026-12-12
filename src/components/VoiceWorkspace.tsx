@@ -26,6 +26,35 @@ interface VoiceWorkspaceProps {
 
 type OrbState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
+function playOrbCue(state: OrbState) {
+  try {
+    const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextCtor) return;
+    const context = new AudioContextCtor();
+    const notes: Record<OrbState, number[]> = {
+      idle: [523.25], listening: [659.25, 783.99],
+      thinking: [440, 554.37], speaking: [783.99, 987.77],
+    };
+    notes[state].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const start = context.currentTime + index * 0.075;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.035, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.19);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.2);
+    });
+    window.setTimeout(() => { void context.close().catch(() => {}); }, 500);
+  } catch {
+    // Decorative audio must never interrupt the voice session.
+  }
+}
+
 const VOICE_LABELS: Record<string, string> = {
   Kore: 'Nova',
   Puck: 'Orion',
@@ -62,6 +91,10 @@ export function VoiceWorkspace({
       stopAllAudioAndRecording();
     };
   }, []);
+
+  useEffect(() => {
+    if (settings.soundCuesEnabled && orbState !== 'idle') playOrbCue(orbState);
+  }, [orbState, settings.soundCuesEnabled]);
 
   const stopMetering = () => {
     if (analyserRafRef.current) {
