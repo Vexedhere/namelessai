@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { Modality } from '@google/genai';
 import multer from 'multer';
 import type {
   AgentStep,
@@ -554,7 +555,7 @@ app.post('/api/voice/live-token', aiRateLimiter, optionalAuthMiddleware, async (
         liveConnectConstraints: {
           model: 'gemini-2.5-flash-native-audio-preview-12-2025',
           config: {
-            responseModalities: ['AUDIO'],
+            responseModalities: [Modality.AUDIO],
             inputAudioTranscription: {},
             outputAudioTranscription: {},
             speechConfig: {
