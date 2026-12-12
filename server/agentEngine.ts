@@ -48,9 +48,7 @@ export async function createAgentExecutionPlan(params: {
   isIncognito: boolean;
   model?: string;
 }): Promise<AgentRun> {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY is missing on the server.');
-  }
+  if (!process.env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY is missing on the server.');
 
   const model = resolveSafeGeminiModel(params.model);
   const availableToolsContext = `
