@@ -511,6 +511,52 @@ export default function App() {
         },
       });
 
+      // A direct PDF request is a file-generation action, not a request for instructions.
+      // Draft and render the document through the existing OpenRouter + PDFKit pipeline.
+      const requestsPdf =
+        /\\b(?:pdf|export\\s+(?:this|it|the|as)|download\\s+(?:this|it|as)|create\\s+(?:a\\s+)?(?:document|file)|make\\s+(?:a\\s+)?(?:document|file))\\b/i.test(content) ||
+        /\\b(?:save|turn|convert)\\b[\\s\\S]{0,50}\\b(?:pdf|document)\\b/i.test(content);
+
+      if (requestsPdf) {
+        try {
+          notify('info', 'Creating your PDF', 'NamelessAI is drafting and rendering your downloadable document…');
+          const spec = await draftPdfSpec({
+            prompt: [
+              'Create the actual requested document as a polished, complete, publication-quality A4 PDF.',
+              'Do not write instructions about using Word or Google Docs. Produce the requested content itself.',
+              'User request:',
+              content,
+              'Use the assistant response as source material where relevant, but correct any refusal or claim that PDF export is unavailable.',
+            ].join('\\n\\n'),
+            sourceContent: accumulated.trim() ? accumulated : undefined,
+            model: selectedModel,
+            incognito,
+          });
+          const result = await renderPdfSpec({
+            spec,
+            saveToLibrary: settings.autoSavePdfsToLibrary,
+            folderId: settings.defaultLibraryFolderId,
+            incognito,
+          });
+          const binary = atob(result.base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = result.filename || 'namelessai-document.pdf';
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+          if (result.libraryItem) void refreshLibrary();
+          accumulated = `${accumulated.trim()}\\n\\n**PDF generated:** ${result.filename} (${result.pageCount} pages). Your download should begin automatically.`;
+          notify('success', 'PDF ready', `${result.filename} · ${result.pageCount} pages · downloaded${result.libraryItem ? ' and saved to Library' : ''}.`);
+        } catch (pdfError) {
+          notify('error', 'PDF generation failed', pdfError instanceof Error ? pdfError.message : 'Unable to create the PDF.');
+        }
+      }
+
       const finalConv: Conversation = {
         ...updatedConv,
         updatedAt: new Date().toISOString(),
