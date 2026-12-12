@@ -1,7 +1,7 @@
 import crypto from 'crypto';
-import { Type } from '@google/genai';
+import { Type, ai, generateStructuredPdfDraft, resolveSafeGeminiModel } from './gemini.ts';
 import type { AgentRun, AgentStep, AgentStepRisk, AgentToolName } from '../src/types.ts';
-import { ai, generateStructuredPdfDraft, resolveSafeGeminiModel } from './gemini.ts';
+
 import { renderA4Pdf } from './pdfGenerator.ts';
 import { deleteLibraryItem, saveLibraryFile } from './storage.ts';
 import {
