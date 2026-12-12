@@ -13,6 +13,7 @@ import {
 import { speakVoiceApi, streamChatCompletion, transcribeVoiceApi } from '../lib/api';
 import type { UserSettings, VoiceLanguage, VoiceTranscriptEntry } from '../types';
 import { VoiceParticleOrb } from './ui/ParticleCanvas';
+import { openLiveVoiceSession } from '../lib/liveVoice';
 import { formatTimestamp } from './ui/Primitives';
 
 interface VoiceWorkspaceProps {
@@ -77,6 +78,8 @@ export function VoiceWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [transcripts, setTranscripts] = useState<VoiceTranscriptEntry[]>([]);
   const [liveStatus, setLiveStatus] = useState('Tap the particle orb to speak');
+  const [liveConnecting, setLiveConnecting] = useState(false);
+  const liveStopRef = useRef<(() => void) | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -362,6 +365,70 @@ export function VoiceWorkspace({
     }
   };
 
+  const toggleLiveConversation = async () => {
+    if (liveStopRef.current) {
+      liveStopRef.current();
+      liveStopRef.current = null;
+      setLiveConnecting(false);
+      setOrbState('idle');
+      setLiveStatus('Live conversation ended.');
+      return;
+    }
+    setErrorMsg(null);
+    setLiveConnecting(true);
+    try {
+      const stop = await openLiveVoiceSession({
+        aiName: settings.aiName,
+        language: settings.voiceLanguage,
+        voiceName: settings.voiceName,
+        incognito,
+        callbacks: {
+          onState: (state) => {
+            if (state === 'connecting') {
+              setOrbState('thinking');
+              setLiveStatus('Connecting to live voice...');
+            } else if (state === 'listening') {
+              setOrbState('listening');
+              setLiveStatus('Live · listening — speak naturally');
+            } else if (state === 'speaking') {
+              setOrbState('speaking');
+              setLiveStatus(`${settings.aiName} is speaking · interrupt anytime`);
+            } else {
+              setOrbState('idle');
+              setLiveStatus('Live session closed.');
+            }
+          },
+          onTranscript: (role, text) => {
+            const clean = text.trim();
+            if (!clean) return;
+            setTranscripts((prev) => [...prev, {
+              id: `live_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              role,
+              text: clean,
+              language: settings.voiceLanguage,
+              timestamp: new Date().toISOString(),
+            }]);
+          },
+          onLevel: setAudioLevel,
+          onError: (message) => {
+            setErrorMsg(message);
+            onNotify('error', 'Live voice error', message);
+          },
+        },
+      });
+      liveStopRef.current = stop;
+      setLiveConnecting(false);
+      setLiveStatus('Live · connected — speak naturally');
+    } catch (error) {
+      setLiveConnecting(false);
+      setOrbState('idle');
+      const message = error instanceof Error ? error.message : 'Could not start live voice.';
+      setErrorMsg(message);
+      setLiveStatus('Live voice unavailable.');
+      onNotify('error', 'Could not start live voice', message);
+    }
+  };
+
   const handleOrbClick = () => {
     if (orbState === 'idle') {
       startListening();
@@ -449,6 +516,19 @@ export function VoiceWorkspace({
           </p>
 
           <div className="flex items-center justify-center gap-2 mt-5 w-full">
+            <button
+              type="button"
+              onClick={toggleLiveConversation}
+              disabled={liveConnecting}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                liveStopRef.current
+                  ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
+                  : 'border-violet-400/30 bg-violet-500/10 text-violet-700 dark:text-violet-200 hover:bg-violet-500/20'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${liveStopRef.current ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400'}`} />
+              {liveConnecting ? 'Connecting…' : liveStopRef.current ? 'End Live' : 'Start Live'}
+            </button>
             <button
               type="button"
               onClick={handleInterrupt}
