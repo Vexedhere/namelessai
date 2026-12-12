@@ -540,9 +540,9 @@ html[data-accent="obsidian"] .border-violet-500 { border-color: #71717a !importa
 }
 .voice-orb-shell { animation: nameless-orbit-breathe 5s ease-in-out infinite; }
 .voice-live-button { animation: nameless-live-pulse 3.2s ease-in-out infinite; }
-.squircle-bubble { animation: nameless-message-enter .34s cubic-bezier(.2,.75,.25,1) both; }
+.squircle-bubble, .nameless-message-enter { animation: nameless-message-enter .34s cubic-bezier(.2,.75,.25,1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .voice-live-card::before, .voice-orb-shell, .voice-live-button, .squircle-bubble {
+  .voice-live-card::before, .voice-orb-shell, .voice-live-button, .squircle-bubble, .nameless-message-enter {
     animation: none !important;
   }
 }
