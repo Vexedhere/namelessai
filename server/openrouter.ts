@@ -22,7 +22,7 @@ function toOpenRouterContent(contents: any): string | Array<Record<string, any>>
       : Array.isArray(contents?.parts) ? contents.parts : [];
 
   if (!parts.length) return flattenContents(contents);
-  return parts.flatMap((part) => {
+  return parts.flatMap<Record<string, any>>((part): Record<string, any>[] => {
     if (typeof part?.text === 'string' && part.text) return [{ type: 'text', text: part.text }];
     const media = part?.inlineData;
     if (!media?.data || !media?.mimeType) return [];
