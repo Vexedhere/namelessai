@@ -380,6 +380,8 @@ export function VoiceWorkspace({
       const stop = await openLiveVoiceSession({
         aiName: settings.aiName,
         language: settings.voiceLanguage,
+        settings,
+        selectedModel,
         voiceName: settings.voiceName,
         incognito,
         callbacks: {
