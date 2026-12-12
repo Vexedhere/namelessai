@@ -255,6 +255,11 @@ export function VoiceWorkspace({
         setErrorMsg(err instanceof Error ? err.message : 'Unable to start microphone.');
       }
       setOrbState('idle');
+      if (liveModeRef.current) {
+        liveModeRef.current = false;
+        setLiveActive(false);
+        setLiveStatus('Live voice stopped — check microphone permission and try again.');
+      }
     }
   };
 
@@ -310,7 +315,8 @@ export function VoiceWorkspace({
       let replyText = '';
       await streamChatCompletion({
         messages: updatedHistory.slice(-10).map((t) => ({ role: t.role, content: t.text })),
-        model: selectedModel,
+        // Voice conversations always use the configured OpenRouter route, never the Gemini chat route.
+        model: selectedModel.startsWith('openrouter/') || selectedModel === 'nameless-atlas' || selectedModel === 'nameless-pulse' ? selectedModel : 'nameless-pulse',
         settings,
         incognito,
         languageHint: settings.voiceLanguage,
@@ -494,7 +500,7 @@ export function VoiceWorkspace({
             <button
               type="button"
               onClick={toggleLiveConversation}
-              disabled={false}
+              disabled={liveActive && orbState === 'thinking'}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 liveActive
                   ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
