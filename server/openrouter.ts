@@ -138,11 +138,8 @@ export function resolveOpenRouterModel(requestedModel?: string): string {
   return process.env.OPENROUTER_DEFAULT_MODEL || 'openai/gpt-4o-mini';
 }
 
-export function resolveOpenRouterModelId(requestedModel: string): string | null {
-  if (requestedModel === 'nameless-atlas') return 'anthropic/claude-3.5-sonnet';
-  if (requestedModel === 'nameless-pulse') return 'openai/gpt-4o-mini';
-  if (requestedModel.startsWith('openrouter/')) return requestedModel.replace(/^openrouter\//, '');
-  return null;
+export function resolveOpenRouterModelId(requestedModel: string): string {
+  return resolveOpenRouterModel(requestedModel);
 }
 
 export async function callOpenRouterChat(params: {
