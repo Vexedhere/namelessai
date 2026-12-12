@@ -364,3 +364,51 @@ export async function synthesizeSpeechWav(params: {
   text: string;
   voiceName: VoiceName;
   language: VoiceLanguage;
+}): Promise<{ base64Wav: string; mimeType: string }> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is required for voice generation.');
+  const cleanText = params.text
+    .replace(/```[\s\S]*?```/g, ' (code snippet omitted) ')
+    .replace(/[#*_\x60>]/g, '')
+    .trim()
+    .slice(0, 1100);
+  if (!cleanText) throw new Error('There is no speech text to synthesize.');
+
+  const model = process.env.OPENROUTER_LEARN_TTS_MODEL || 'openai/gpt-4o-mini-tts-2025-12-15';
+  const voiceMap: Record<VoiceName, string> = {
+    Kore: 'coral',
+    Puck: 'alloy',
+    Charon: 'alloy',
+    Fenrir: 'alloy',
+    Zephyr: 'coral',
+  };
+  const voice = process.env.OPENROUTER_LEARN_TTS_VOICE || voiceMap[params.voiceName] || 'coral';
+  const response = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.APP_URL || 'https://app.namelesslabs.in.net',
+      'X-Title': 'NamelessAI Voice',
+    },
+    body: JSON.stringify({
+      model,
+      input: cleanText,
+      voice,
+      response_format: 'mp3',
+      instructions: params.language === 'te-IN'
+        ? 'Speak naturally and clearly, with a warm conversational Indian English voice. Preserve Telugu words and names as spoken.'
+        : 'Speak warm, clear, natural Indian English. Friendly and conversational.',
+    }),
+    signal: AbortSignal.timeout(55_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`OpenRouter speech generation failed (${response.status}): ${detail.slice(0, 240)}`);
+  }
+  const mimeType = response.headers.get('content-type')?.split(';')[0] || 'audio/mpeg';
+  if (!mimeType.startsWith('audio/')) throw new Error(`OpenRouter returned unexpected speech content: ${mimeType}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length) throw new Error('OpenRouter returned an empty speech response.');
+  return { base64Wav: bytes.toString('base64'), mimeType };
+}
