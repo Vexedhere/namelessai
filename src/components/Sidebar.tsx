@@ -82,7 +82,7 @@ export function Sidebar({
   }, [conversations, search]);
 
   const content = (
-    <aside className="flex flex-col h-full w-[272px] bg-white/95 dark:bg-[#0B0B10]/94 border-r border-zinc-200/80 dark:border-white/[0.07] select-none">
+    <aside className="nameless-sidebar flex flex-col h-full w-[284px] bg-white/95 dark:bg-[#0B0B10]/94 border-r border-zinc-200/80 dark:border-white/[0.07] select-none">
       {/* Brand + New Chat */}
       <div className="flex items-center justify-between gap-2 px-4 h-14 border-b border-zinc-200/70 dark:border-white/[0.06] shrink-0">
         <button
