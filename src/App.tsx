@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EyeOff, Menu, Search } from 'lucide-react';
 import {
   deleteConversationApi,
+  draftPdfSpec,
+  renderPdfSpec,
   fetchConversations,
   fetchLibrary,
   fetchModels,
@@ -602,17 +604,40 @@ export default function App() {
     }
   };
 
-  const handleConvertToPdf = (conv: Conversation, customPrompt?: string) => {
+  const handleConvertToPdf = async (conv: Conversation, customPrompt?: string) => {
     const transcript = conv.messages
-      .map((m) => `${m.role === 'user' ? 'User' : settings.aiName}:\n${m.content}`)
-      .join('\n\n---\n\n');
-    setPdfSeed({
-      prompt:
-        customPrompt ||
-        `Create a structured, publication-grade A4 PDF summarizing "${conv.title}".`,
-      sourceContent: transcript || undefined,
-    });
-    setActiveTab('pdf');
+      .map((m) => `${m.role === 'user' ? 'User' : settings.aiName}:\\n${m.content}`)
+      .join('\\n\\n---\\n\\n');
+    try {
+      notify('info', 'Creating your PDF', 'Drafting the document and rendering the downloadable file…');
+      const spec = await draftPdfSpec({
+        prompt: customPrompt || `Create a polished, publication-grade A4 PDF for "${conv.title}" with a clear title, useful sections, and key takeaways.`,
+        sourceContent: transcript || undefined,
+        model: selectedModel,
+        incognito,
+      });
+      const result = await renderPdfSpec({
+        spec,
+        saveToLibrary: settings.autoSavePdfsToLibrary,
+        folderId: settings.defaultLibraryFolderId,
+        incognito,
+      });
+      const binary = atob(result.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = result.filename || 'namelessai-document.pdf';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      if (result.libraryItem) void refreshLibrary();
+      notify('success', 'PDF ready', `${result.filename} · ${result.pageCount} pages · downloaded${result.libraryItem ? ' and saved to Library' : ''}.`);
+    } catch (error) {
+      notify('error', 'PDF generation failed', error instanceof Error ? error.message : 'Unable to create the PDF.');
+    }
   };
 
   const handleSummarizeTextToPdf = (title: string, textContent: string) => {

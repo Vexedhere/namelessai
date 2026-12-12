@@ -531,6 +531,51 @@ app.post('/api/voice/speak', aiRateLimiter, optionalAuthMiddleware, async (req: 
   }
 });
 
+
+app.post('/api/voice/live-token', aiRateLimiter, optionalAuthMiddleware, async (req: AuthedRequest, res) => {
+  try {
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({ error: 'Live voice is unavailable: configure GEMINI_API_KEY on the server.' });
+      return;
+    }
+    const { aiName, language, voiceName } = req.body as {
+      aiName?: string; language?: VoiceLanguage; voiceName?: VoiceName;
+    };
+    const liveClient = new (await import('@google/genai')).GoogleGenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      httpOptions: { apiVersion: 'v1alpha' },
+    });
+    const lang = language === 'te-IN' ? 'Telugu with natural Telugu-English technical phrasing' : 'natural conversational English';
+    const token = await liveClient.authTokens.create({
+      config: {
+        uses: 1,
+        newSessionExpireTime: new Date(Date.now() + 60_000).toISOString(),
+        expireTime: new Date(Date.now() + 30 * 60_000).toISOString(),
+        liveConnectConstraints: {
+          model: 'gemini-2.5-flash-native-audio-preview-12-2025',
+          config: {
+            responseModalities: ['AUDIO'],
+            inputAudioTranscription: {},
+            outputAudioTranscription: {},
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName || 'Kore' } },
+            },
+            systemInstruction: {
+              parts: [{ text: `You are ${(aiName || 'NamelessAI').slice(0, 50)}, a helpful, warm, fast conversational voice assistant from Nameless Labs. Speak naturally in ${lang}. Keep spoken answers clear and concise. Listen continuously, handle interruptions gracefully, and never claim actions you did not perform.` }],
+            },
+          },
+        },
+      },
+    });
+    if (!token.name) throw new Error('Gemini did not return a live session token.');
+    res.json({ token: token.name, model: 'gemini-2.5-flash-native-audio-preview-12-2025' });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Could not start a live voice session.',
+    });
+  }
+});
+
 // --- Persistent Account Routes (Signed-in Users Only, Strictly Blocked for Guests & Incognito) ---
 
 app.get('/api/settings', workspaceRateLimiter, requireAuthMiddleware, (req: AuthedRequest, res) => {

@@ -666,7 +666,7 @@ export function ChatWorkspace({
                     className={`min-w-0 ${
                       isUser
                         ? 'max-w-[85%] squircle-bubble bg-zinc-900 dark:bg-[#1A1A24] text-zinc-50 border border-zinc-800 dark:border-white/[0.11] px-4.5 py-3.5 shadow-md'
-                        : 'flex-1 max-w-full rounded-[22px] border border-zinc-200/80 dark:border-white/[0.08] bg-white/95 dark:bg-[#111117]/92 px-5 py-4'
+                        : 'flex-1 max-w-full rounded-[22px] border border-zinc-200/80 nameless-message-enter dark:border-white/[0.08] bg-white/95 dark:bg-[#111117]/92 px-5 py-4'
                     }`}
                   >
                     {!isUser && (
@@ -1009,7 +1009,7 @@ export function ChatWorkspace({
                     className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs font-medium text-violet-600 dark:text-violet-300 bg-violet-600/12 hover:bg-violet-600/20 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <FileDown className="w-3.5 h-3.5" />
-                    <span>PDF Studio</span>
+                    <span>Create PDF</span>
                   </button>
                 )}
               </div>
