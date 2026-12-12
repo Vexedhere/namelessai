@@ -97,7 +97,7 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     version: '5.3.0',
     providers: {
-      gemini: Boolean(process.env.GEMINI_API_KEY),
+      gemini: false,
       openrouter: Boolean(process.env.OPENROUTER_API_KEY),
     },
   });
