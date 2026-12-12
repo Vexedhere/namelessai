@@ -514,8 +514,8 @@ export default function App() {
       // A direct PDF request is a file-generation action, not a request for instructions.
       // Draft and render the document through the existing OpenRouter + PDFKit pipeline.
       const requestsPdf =
-        /\\b(?:pdf|export\\s+(?:this|it|the|as)|download\\s+(?:this|it|as)|create\\s+(?:a\\s+)?(?:document|file)|make\\s+(?:a\\s+)?(?:document|file))\\b/i.test(content) ||
-        /\\b(?:save|turn|convert)\\b[\\s\\S]{0,50}\\b(?:pdf|document)\\b/i.test(content);
+        /\b(?:pdf|export\s+(?:this|it|the|as)|download\s+(?:this|it|as)|create\s+(?:a\s+)?(?:document|file)|make\s+(?:a\s+)?(?:document|file))\b/i.test(content) ||
+        /\b(?:save|turn|convert)\b[\s\S]{0,50}\b(?:pdf|document)\b/i.test(content);
 
       if (requestsPdf) {
         try {
@@ -527,7 +527,7 @@ export default function App() {
               'User request:',
               content,
               'Use the assistant response as source material where relevant, but correct any refusal or claim that PDF export is unavailable.',
-            ].join('\\n\\n'),
+            ].join('\n\n'),
             sourceContent: accumulated.trim() ? accumulated : undefined,
             model: selectedModel,
             incognito,
@@ -550,7 +550,7 @@ export default function App() {
           anchor.remove();
           window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
           if (result.libraryItem) void refreshLibrary();
-          accumulated = `${accumulated.trim()}\\n\\n**PDF generated:** ${result.filename} (${result.pageCount} pages). Your download should begin automatically.`;
+          accumulated = `${accumulated.trim()}\n\n**PDF generated:** ${result.filename} (${result.pageCount} pages). Your download should begin automatically.`;
           notify('success', 'PDF ready', `${result.filename} · ${result.pageCount} pages · downloaded${result.libraryItem ? ' and saved to Library' : ''}.`);
         } catch (pdfError) {
           notify('error', 'PDF generation failed', pdfError instanceof Error ? pdfError.message : 'Unable to create the PDF.');
