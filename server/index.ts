@@ -21,7 +21,7 @@ import {
   resolveOpenRouterModelId,
   synthesizeSpeechWav,
   transcribeAudioBuffer,
-} from './gemini.ts';
+} from './openrouter.ts';
 import { renderA4Pdf } from './pdfGenerator.ts';
 import {
   ALLOWED_UPLOAD_MIMES,
