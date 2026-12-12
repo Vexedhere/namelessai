@@ -13,7 +13,6 @@ import {
 import { speakVoiceApi, streamChatCompletion, transcribeVoiceApi } from '../lib/api';
 import type { UserSettings, VoiceLanguage, VoiceTranscriptEntry } from '../types';
 import { VoiceParticleOrb } from './ui/ParticleCanvas';
-import { openLiveVoiceSession } from '../lib/liveVoice';
 import { formatTimestamp } from './ui/Primitives';
 
 interface VoiceWorkspaceProps {
@@ -78,8 +77,11 @@ export function VoiceWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [transcripts, setTranscripts] = useState<VoiceTranscriptEntry[]>([]);
   const [liveStatus, setLiveStatus] = useState('Tap the particle orb to speak');
-  const [liveConnecting, setLiveConnecting] = useState(false);
-  const liveStopRef = useRef<(() => void) | null>(null);
+  const [liveActive, setLiveActive] = useState(false);
+  const liveModeRef = useRef(false);
+  const speechDetectedRef = useRef(false);
+  const silenceSinceRef = useRef<number | null>(null);
+  const silenceTriggeredRef = useRef(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -112,6 +114,8 @@ export function VoiceWorkspace({
   };
 
   const stopAllAudioAndRecording = () => {
+    liveModeRef.current = false;
+    setLiveActive(false);
     abortRef.current?.abort();
     abortRef.current = null;
     stopMetering();
@@ -165,6 +169,18 @@ export function VoiceWorkspace({
         for (let i = 0; i < data.length; i++) sum += data[i];
         const normalized = Math.min(1, sum / (data.length * 105));
         setAudioLevel(normalized);
+        if (liveModeRef.current && mediaRecorderRef.current?.state === 'recording') {
+          if (normalized > 0.035) {
+            speechDetectedRef.current = true;
+            silenceSinceRef.current = null;
+          } else if (speechDetectedRef.current) {
+            silenceSinceRef.current ??= Date.now();
+            if (!silenceTriggeredRef.current && Date.now() - silenceSinceRef.current > 1050) {
+              silenceTriggeredRef.current = true;
+              stopListeningAndProcess();
+            }
+          }
+        }
         analyserRafRef.current = requestAnimationFrame(tick);
       };
       analyserRafRef.current = requestAnimationFrame(tick);
@@ -184,6 +200,9 @@ export function VoiceWorkspace({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setMicPermission('granted');
       mediaStreamRef.current = stream;
+      speechDetectedRef.current = false;
+      silenceSinceRef.current = null;
+      silenceTriggeredRef.current = false;
       startMicMetering(stream);
 
       const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -210,7 +229,8 @@ export function VoiceWorkspace({
         const blob = new Blob(audioChunksRef.current, { type: mime });
         if (blob.size < 400) {
           setOrbState('idle');
-          setLiveStatus('Recording too short — try speaking clearly.');
+          setLiveStatus(liveModeRef.current ? 'Listening — speak naturally' : 'Recording too short — try speaking clearly.');
+          if (liveModeRef.current) window.setTimeout(() => { if (liveModeRef.current) void startListening(); }, 250);
           return;
         }
         await processAudioBlob(blob, mime);
@@ -309,7 +329,7 @@ export function VoiceWorkspace({
       };
       setTranscripts((prev) => [...prev, aiEntry]);
 
-      if (settings.voiceAutoSpeak && replyText.trim()) {
+      if ((settings.voiceAutoSpeak || liveModeRef.current) && replyText.trim()) {
         setOrbState('speaking');
         setLiveStatus('Synthesizing neural voice...');
         try {
@@ -326,14 +346,15 @@ export function VoiceWorkspace({
             audioElRef.current = null;
             setOrbState('idle');
             setLiveStatus('Ready — tap the particle orb to speak');
-            if (settings.voiceAssistantLoop) {
-              startListening();
+            if (liveModeRef.current || settings.voiceAssistantLoop) {
+              window.setTimeout(() => { if (liveModeRef.current || settings.voiceAssistantLoop) void startListening(); }, 220);
             }
           };
           audio.onerror = () => {
             audioElRef.current = null;
             setOrbState('idle');
             setLiveStatus('Audio playback ended.');
+            if (liveModeRef.current) window.setTimeout(() => { if (liveModeRef.current) void startListening(); }, 220);
           };
           await audio.play();
         } catch {
@@ -342,12 +363,14 @@ export function VoiceWorkspace({
             utter.lang = settings.voiceLanguage;
             utter.onend = () => {
               setOrbState('idle');
-              setLiveStatus('Ready — tap the particle orb to speak');
+              setLiveStatus(liveModeRef.current ? 'Live · listening — speak naturally' : 'Ready — tap the particle orb to speak');
+              if (liveModeRef.current || settings.voiceAssistantLoop) window.setTimeout(() => { if (liveModeRef.current || settings.voiceAssistantLoop) void startListening(); }, 220);
             };
             window.speechSynthesis.speak(utter);
           } else {
             setOrbState('idle');
             setLiveStatus('Response transcribed (audio playback unavailable).');
+            if (liveModeRef.current) window.setTimeout(() => { if (liveModeRef.current) void startListening(); }, 220);
           }
         }
       } else {
@@ -366,67 +389,19 @@ export function VoiceWorkspace({
   };
 
   const toggleLiveConversation = async () => {
-    if (liveStopRef.current) {
-      liveStopRef.current();
-      liveStopRef.current = null;
-      setLiveConnecting(false);
-      setOrbState('idle');
+    if (liveModeRef.current) {
+      liveModeRef.current = false;
+      setLiveActive(false);
+      stopAllAudioAndRecording();
       setLiveStatus('Live conversation ended.');
       return;
     }
     setErrorMsg(null);
-    setLiveConnecting(true);
-    try {
-      const stop = await openLiveVoiceSession({
-        aiName: settings.aiName,
-        language: settings.voiceLanguage,
-        voiceName: settings.voiceName,
-        incognito,
-        callbacks: {
-          onState: (state) => {
-            if (state === 'connecting') {
-              setOrbState('thinking');
-              setLiveStatus('Connecting to live voice...');
-            } else if (state === 'listening') {
-              setOrbState('listening');
-              setLiveStatus('Live · listening — speak naturally');
-            } else if (state === 'speaking') {
-              setOrbState('speaking');
-              setLiveStatus(`${settings.aiName} is speaking · interrupt anytime`);
-            } else {
-              setOrbState('idle');
-              setLiveStatus('Live session closed.');
-            }
-          },
-          onTranscript: (role, text) => {
-            const clean = text.trim();
-            if (!clean) return;
-            setTranscripts((prev) => [...prev, {
-              id: `live_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              role,
-              text: clean,
-              language: settings.voiceLanguage,
-              timestamp: new Date().toISOString(),
-            }]);
-          },
-          onLevel: setAudioLevel,
-          onError: (message) => {
-            setErrorMsg(message);
-            onNotify('error', 'Live voice error', message);
-          },
-        },
-      });
-      liveStopRef.current = stop;
-      setLiveConnecting(false);
-      setLiveStatus('Live · connected — speak naturally');
-    } catch (error) {
-      setLiveConnecting(false);
-      setOrbState('idle');
-      const message = error instanceof Error ? error.message : 'Could not start live voice.';
-      setErrorMsg(message);
-      setLiveStatus('Live voice unavailable.');
-      onNotify('error', 'Could not start live voice', message);
-    }
+    liveModeRef.current = true;
+    setLiveActive(true);
+    setLiveStatus('Live · listening — speak naturally');
+    onNotify('info', 'OpenRouter voice ready', 'Speak naturally. NamelessAI detects pauses, responds, and listens again.');
+    await startListening();
   };
 
   const handleOrbClick = () => {
@@ -519,15 +494,15 @@ export function VoiceWorkspace({
             <button
               type="button"
               onClick={toggleLiveConversation}
-              disabled={liveConnecting}
+              disabled={false}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                liveStopRef.current
+                liveActive
                   ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.12)]'
                   : 'border-violet-400/30 bg-violet-500/10 text-violet-700 dark:text-violet-200 hover:bg-violet-500/20'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${liveStopRef.current ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400'}`} />
-              {liveConnecting ? 'Connecting…' : liveStopRef.current ? 'End Live' : 'Start Live'}
+              <span className={`w-1.5 h-1.5 rounded-full ${liveActive ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400'}`} />
+              {liveActive ? 'End Live' : 'Start Live'}
             </button>
             <button
               type="button"
