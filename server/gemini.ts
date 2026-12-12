@@ -1,85 +1,71 @@
-import { GoogleGenAI, Type } from '@google/genai';
 import type {
-  ModelOption,
-  PdfDocumentSpec,
-  PersonalityPreset,
-  ResponseStyle,
-  VoiceLanguage,
-  VoiceName,
+  ModelOption, PdfDocumentSpec, PersonalityPreset, ResponseStyle, VoiceLanguage, VoiceName,
 } from '../src/types.ts';
 
-export const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
+export const Type = { OBJECT: 'object', ARRAY: 'array', STRING: 'string', INTEGER: 'integer' } as const;
 
-export const ttsAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: 'v1beta',
-  httpOptions: {
+function flattenContents(contents: any): string {
+  if (typeof contents === 'string') return contents;
+  if (Array.isArray(contents)) return contents.map((item) => {
+    if (typeof item === 'string') return item;
+    return (item.parts || []).map((part: any) => part.text || (part.inlineData ? '[Attached media supplied]' : '')).join('\n');
+  }).join('\n');
+  if (contents?.parts) return contents.parts.map((part: any) => part.text || (part.inlineData ? '[Attached media supplied]' : '')).join('\n');
+  return String(contents || '');
+}
+
+async function openRouterCompletion(args: any): Promise<{ text: string }> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured on the server.');
+  const contents = flattenContents(args.contents);
+  const system = typeof args.config?.systemInstruction === 'string'
+    ? args.config.systemInstruction
+    : flattenContents(args.config?.systemInstruction);
+  const jsonMode = args.config?.responseMimeType === 'application/json';
+  const model = args.model || process.env.OPENROUTER_DEFAULT_MODEL || 'openai/gpt-4o-mini';
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
     headers: {
-      'User-Agent': 'aistudio-build',
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.APP_URL || 'https://app.namelesslabs.in.net',
+      'X-Title': 'NamelessAI',
     },
+    body: JSON.stringify({
+      model,
+      messages: [
+        ...(system ? [{ role: 'system', content: system }] : []),
+        { role: 'user', content: contents },
+      ],
+      ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`OpenRouter request failed (${response.status}): ${detail.slice(0, 300)}`);
+  }
+  const payload = await response.json() as { choices?: Array<{ message?: { content?: string | Array<{text?:string}> } }> };
+  const content = payload.choices?.[0]?.message?.content;
+  return { text: Array.isArray(content) ? content.map((part) => part.text || '').join('') : (content || '') };
+}
+
+// Compatibility surface for existing server workflows; all requests go to OpenRouter.
+export const ai = { models: {
+  generateContent: openRouterCompletion,
+  async generateContentStream(args: any) {
+    const result = await openRouterCompletion(args);
+    return (async function* () { yield { text: result.text }; })();
   },
-});
+} };
 
 export function getAvailableModels(): ModelOption[] {
-  const hasCore = Boolean(process.env.GEMINI_API_KEY);
-  const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
-
-  const models: ModelOption[] = [
-    {
-      id: 'nameless-v5-core',
-      name: 'Nameless Core 5.3',
-      provider: 'nameless',
-      tier: 'Balanced',
-      description: 'Flagship reasoning, multimodal file analysis, and workspace execution',
-      available: hasCore,
-    },
-    {
-      id: 'nameless-v5-swift',
-      name: 'Nameless Swift 5.3',
-      provider: 'nameless',
-      tier: 'Instant',
-      description: 'Ultra-low latency for rapid answers, summaries, and voice dialogue',
-      available: hasCore,
-    },
-    {
-      id: 'nameless-v5-deep',
-      name: 'Nameless Deep 5.3',
-      provider: 'nameless',
-      tier: 'Analytical',
-      description: 'Thorough multi-step synthesis, architecture reviews, and long documents',
-      available: hasCore,
-    },
+  const available = Boolean(process.env.OPENROUTER_API_KEY);
+  return [
+    { id: 'nameless-v5-core', name: 'Nameless Core 5.3', provider: 'openrouter', tier: 'Balanced', description: 'Default OpenRouter-powered assistant', available },
+    { id: 'nameless-v5-swift', name: 'Nameless Swift 5.3', provider: 'openrouter', tier: 'Instant', description: 'Fast OpenRouter model route', available },
+    { id: 'nameless-v5-deep', name: 'Nameless Deep 5.3', provider: 'openrouter', tier: 'Analytical', description: 'Deeper reasoning through OpenRouter', available },
   ];
-
-  if (hasOpenRouter) {
-    models.push(
-      {
-        id: 'nameless-atlas',
-        name: 'Nameless Atlas',
-        provider: 'openrouter',
-        tier: 'External',
-        description: 'Extended synthesis route via configured external provider',
-        available: true,
-      },
-      {
-        id: 'nameless-pulse',
-        name: 'Nameless Pulse',
-        provider: 'openrouter',
-        tier: 'External',
-        description: 'Fast external routing via configured provider',
-        available: true,
-      }
-    );
-  }
-
-  return models;
 }
 
 const PERSONALITY_PROMPTS: Record<PersonalityPreset, string> = {
@@ -333,43 +319,22 @@ export async function generateStructuredPdfDraft(params: {
 }
 
 export async function transcribeAudioBuffer(params: {
-  base64Audio: string;
-  mimeType: string;
-  language: VoiceLanguage;
+  base64Audio: string; mimeType: string; language: VoiceLanguage;
 }): Promise<string> {
-  if (process.env.OPENROUTER_API_KEY) {
-    const bytes = Buffer.from(params.base64Audio, 'base64');
-    if (!bytes.length || bytes.length > 12 * 1024 * 1024) {
-      throw new Error('Audio must be non-empty and smaller than 12 MB.');
-    }
-    const form = new FormData();
-    form.append('model', process.env.OPENROUTER_LEARN_STT_MODEL || 'openai/whisper-large-v3');
-    // Let Whisper auto-detect Telugu, English, and mixed Telugu-English speech.
-    form.append('file', new Blob([bytes], { type: params.mimeType || 'audio/webm' }), 'nameless-english-audio.webm');
-    const response = await fetch('https://openrouter.ai/api/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}` },
-      body: form,
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(`OpenRouter transcription failed (${response.status}): ${detail.slice(0, 240)}`);
-    }
-    const result = await response.json() as { text?: string };
-    return (result.text || '').trim();
-  }
-
-  if (!process.env.GEMINI_API_KEY) throw new Error('Configure OPENROUTER_API_KEY to enable Nameless English voice learning.');
-  const langLabel = params.language === 'te-IN' ? 'Telugu (or Telugu-English)' : 'English';
-  const response = await ai.models.generateContent({
-    model: 'gemini-3.5-transcribe',
-    contents: { parts: [
-      { inlineData: { mimeType: params.mimeType || 'audio/webm', data: params.base64Audio } },
-      { text: `Transcribe this spoken audio accurately in ${langLabel}. Output only the clean transcript text without commentary.` },
-    ] },
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error('OPENROUTER_API_KEY is not configured on the server.');
+  const bytes = Buffer.from(params.base64Audio, 'base64');
+  if (!bytes.length || bytes.length > 12 * 1024 * 1024) throw new Error('Audio must be non-empty and smaller than 12 MB.');
+  const form = new FormData();
+  form.append('model', process.env.OPENROUTER_STT_MODEL || 'openai/whisper-large-v3');
+  form.append('file', new Blob([bytes], { type: params.mimeType || 'audio/webm' }), 'namelessai-audio.webm');
+  const response = await fetch('https://openrouter.ai/api/v1/audio/transcriptions', {
+    method: 'POST', headers: { Authorization: `Bearer ${apiKey}` }, body: form,
+    signal: AbortSignal.timeout(45_000),
   });
-  return (response.text || '').trim();
+  if (!response.ok) throw new Error(`OpenRouter transcription failed (${response.status}): ${(await response.text()).slice(0, 240)}`);
+  const result = await response.json() as { text?: string };
+  return (result.text || '').trim();
 }
 
 export async function synthesizeSpeechWav(params: {
@@ -385,8 +350,8 @@ export async function synthesizeSpeechWav(params: {
   if (!cleanText) throw new Error('There is no speech text to synthesize.');
 
   if (process.env.OPENROUTER_API_KEY) {
-    const model = process.env.OPENROUTER_LEARN_TTS_MODEL || 'google/gemini-3.8-flash-lite-tts';
-    const voice = process.env.OPENROUTER_LEARN_TTS_VOICE || 'Kore';
+    const model = process.env.OPENROUTER_TTS_MODEL || 'openai/tts-1';
+    const voice = process.env.OPENROUTER_TTS_VOICE || 'alloy';
     const response = await fetch('https://openrouter.ai/api/v1/audio/speech', {
       method: 'POST',
       headers: {
@@ -417,15 +382,4 @@ export async function synthesizeSpeechWav(params: {
     return { base64Wav: bytes.toString('base64'), mimeType };
   }
 
-  if (!process.env.GEMINI_API_KEY) throw new Error('Configure OPENROUTER_API_KEY to enable Nameless English voice learning.');
-  const validVoices = new Set<VoiceName>(['Kore', 'Puck', 'Charon', 'Fenrir', 'Zephyr']);
-  const voice = validVoices.has(params.voiceName) ? params.voiceName : 'Kore';
-  const response = await ttsAi.models.generateContent({
-    model: 'gemini-3.8-flash-lite-tts',
-    contents: [{ role: 'user', parts: [{ text: cleanText, speechMetadata: { style: params.language === 'te-IN' ? 'Natural Telugu and Indian English conversation, warm and encouraging' : 'Warm, natural Indian English tutor' } }] }],
-    config: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-  });
-  const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-  if (!base64Audio) throw new Error('Speech synthesis did not return audio data.');
-  return { base64Wav: base64Audio, mimeType: 'audio/wav' };
-}
+  throw new Error('OpenRouter speech generation failed; check OPENROUTER_TTS_MODEL supports audio output.');
