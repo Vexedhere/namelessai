@@ -649,7 +649,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden flex bg-[#F8F8FA] dark:bg-[#08080C] text-zinc-900 dark:text-zinc-100">
+    <div className="nameless-shell relative h-screen w-screen overflow-hidden flex bg-[#F8F8FA] dark:bg-[#08080C] text-zinc-900 dark:text-zinc-100">
       {/* Interactive Ambient Stardust & Constellation Field */}
       <WorkspaceParticles
         theme={settings.theme}
@@ -682,7 +682,7 @@ export default function App() {
       {/* Main Content Viewport */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col h-full">
         {/* Crisp Top Header Bar */}
-        <header className="h-14 shrink-0 border-b border-zinc-200/70 dark:border-white/[0.06] bg-white/90 dark:bg-[#09090D]/88 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="nameless-topbar h-16 shrink-0 border-b border-zinc-200/70 dark:border-white/[0.06] bg-white/90 dark:bg-[#09090D]/88 px-4 sm:px-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -756,7 +756,7 @@ export default function App() {
         </header>
 
         {/* Workspace Viewports */}
-        <main className="flex-1 min-h-0 overflow-hidden bg-transparent">
+        <main className="nameless-main flex-1 min-h-0 overflow-hidden bg-transparent">
           {activeTab === 'chat' && (
             <ChatWorkspace
               conversation={activeConversation}
