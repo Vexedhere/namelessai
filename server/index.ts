@@ -14,13 +14,11 @@ import type {
 } from '../src/types.ts';
 import { createAgentExecutionPlan, executeAgentStep } from './agentEngine.ts';
 import {
-  ai,
   buildSystemInstruction,
   callOpenRouterChat,
   generateStructuredPdfDraft,
   getAvailableModels,
   resolveOpenRouterModelId,
-  resolveSafeGeminiModel,
   synthesizeSpeechWav,
   transcribeAudioBuffer,
 } from './gemini.ts';
@@ -190,95 +188,9 @@ app.post('/api/chat', aiRateLimiter, optionalAuthMiddleware, async (req: AuthedR
       return;
     }
 
-    if (!process.env.GEMINI_API_KEY) {
-      res.status(503).json({
-        error: 'AI provider credentials are not configured on the server.',
-      });
-      return;
-    }
-
-    const geminiModel = resolveSafeGeminiModel(requestedModel);
-    const contents = messages.slice(-24).map((m) => {
-      const parts: Array<
-        { text: string } | { inlineData: { mimeType: string; data: string } }
-      > = [];
-
-      const hasAttachments = Boolean(m.attachments && m.attachments.length > 0);
-      if (m.attachments && m.attachments.length > 0) {
-        for (const att of m.attachments.slice(0, 6)) {
-          const safeName = sanitizeFilename(att.name, 'attachment');
-          const mime = (att.mimeType || 'application/octet-stream').toLowerCase();
-          if (
-            att.base64 &&
-            (mime.startsWith('image/') ||
-              mime === 'application/pdf' ||
-              mime.startsWith('audio/'))
-          ) {
-            parts.push({
-              text: `[Attached file: ${safeName} (${mime})]`,
-            });
-            parts.push({
-              inlineData: {
-                mimeType: mime,
-                data: att.base64,
-              },
-            });
-          } else if (att.textPreview) {
-            parts.push({
-              text: `[Attached file: ${safeName} (${mime})]\n${att.textPreview.slice(0, 36000)}\n[/Attached file]`,
-            });
-          } else if (att.base64) {
-            // Attempt UTF-8 decode for unknown text/code attachments
-            const decoded = Buffer.from(att.base64, 'base64').toString('utf-8').slice(0, 24000);
-            parts.push({
-              text: `[Attached file: ${safeName} (${mime})]\n${decoded}\n[/Attached file]`,
-            });
-          }
-        }
-      }
-
-      const trimmedContent = (m.content || '').trim();
-      parts.push({
-        text:
-          trimmedContent ||
-          (hasAttachments
-            ? 'Analyze the attached file(s) thoroughly: describe or summarize the contents, extract key details or data, and highlight anything important.'
-            : 'Hello'),
-      });
-
-      return {
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts,
-      };
-    });
-
-    const candidateModels = Array.from(
-      new Set([geminiModel, 'gemini-3.8-flash'])
-    );
-
-    if (body.stream) {
-      res.setHeader('Content-Type', 'text/event-stream');
-      res.setHeader('Cache-Control', 'no-cache');
-      res.setHeader('Connection', 'keep-alive');
-
-      let emitted = false;
-      let lastErr: unknown = null;
-      for (const targetModel of candidateModels) {
-        try {
-          const streamResponse = await ai.models.generateContentStream({
-            model: targetModel,
-            contents,
-            config: { systemInstruction },
-          });
-          for await (const chunk of streamResponse) {
-            if (chunk.text) {
-              emitted = true;
-              res.write(`data: ${JSON.stringify({ chunk: chunk.text })}\n\n`);
-            }
-          }
-          lastErr = null;
-          break;
-        } catch (err) {
+    res.status(503).json({ error: 'OPENROUTER_API_KEY is not configured on the server.' });
+    return;
+  } catch (err) {
           lastErr = err;
           if (emitted) break;
         }
