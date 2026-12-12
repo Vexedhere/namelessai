@@ -450,7 +450,7 @@ export function VoiceWorkspace({
     <div className="h-full overflow-y-auto px-4 sm:px-6 py-6">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Reactive 3D Particle Voice Orb */}
-        <div className="lg:col-span-5 squircle-card border border-zinc-200/80 dark:border-white/[0.09] bg-white/94 dark:bg-[#111117]/92 p-6 flex flex-col items-center text-center">
+        <div className="lg:col-span-5 squircle-card voice-live-card border border-zinc-200/80 dark:border-white/[0.09] bg-white/94 dark:bg-[#111117]/92 p-6 flex flex-col items-center text-center">
           <div className="w-full flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-display font-semibold text-zinc-900 dark:text-zinc-100">
               Nameless Voice
@@ -484,7 +484,7 @@ export function VoiceWorkspace({
                   ? 'Stop recording and send'
                   : 'Interrupt voice assistant'
             }
-            className="relative w-[240px] h-[240px] rounded-full flex items-center justify-center focus-visible:outline-2 focus-visible:outline-violet-500 cursor-pointer my-1 group"
+            className="relative voice-orb-shell w-[240px] h-[240px] rounded-full flex items-center justify-center focus-visible:outline-2 focus-visible:outline-violet-500 cursor-pointer my-1 group"
           >
             <VoiceParticleOrb
               state={orbState}
