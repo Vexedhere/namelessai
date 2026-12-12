@@ -339,8 +339,8 @@ export async function synthesizeSpeechWav(params: {
   if (!cleanText) throw new Error('There is no speech text to synthesize.');
 
   if (process.env.OPENROUTER_API_KEY) {
-    const model = process.env.OPENROUTER_TTS_MODEL || 'openai/tts-1';
-    const voice = process.env.OPENROUTER_TTS_VOICE || 'alloy';
+    const model = process.env.OPENROUTER_TTS_MODEL || 'google/gemini-3.8-flash-lite-tts';
+    const voice = process.env.OPENROUTER_TTS_VOICE || 'Kore';
     const response = await fetch('https://openrouter.ai/api/v1/audio/speech', {
       method: 'POST',
       headers: {
