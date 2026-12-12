@@ -191,37 +191,6 @@ app.post('/api/chat', aiRateLimiter, optionalAuthMiddleware, async (req: AuthedR
     res.status(503).json({ error: 'OPENROUTER_API_KEY is not configured on the server.' });
     return;
   } catch (err) {
-          lastErr = err;
-          if (emitted) break;
-        }
-      }
-
-      if (lastErr) throw lastErr;
-
-      res.write(`data: ${JSON.stringify({ done: true, model: requestedModel })}\n\n`);
-      res.end();
-      return;
-    }
-
-    let response: { text?: string } | null = null;
-    let lastErr: unknown = null;
-    for (const targetModel of candidateModels) {
-      try {
-        response = await ai.models.generateContent({
-          model: targetModel,
-          contents,
-          config: { systemInstruction },
-        });
-        lastErr = null;
-        break;
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    if (lastErr || !response) throw lastErr || new Error('Chat generation failed.');
-
-    res.json({ text: response.text || '', model: requestedModel });
-  } catch (err) {
     const rawMsg = err instanceof Error ? err.message : 'Chat generation failed.';
     const message =
       rawMsg.includes('503') || rawMsg.includes('UNAVAILABLE')
