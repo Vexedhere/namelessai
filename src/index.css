@@ -546,3 +546,119 @@ html[data-accent="obsidian"] .border-violet-500 { border-color: #71717a !importa
     animation: none !important;
   }
 }
+
+
+/* ── NamelessAI V6 visual system ─────────────────────────────────────── */
+:root {
+  --nl-accent: #9b87ff;
+  --nl-accent-strong: #8065f5;
+  --nl-surface: rgba(18, 18, 25, .76);
+  --nl-line: rgba(255,255,255,.075);
+}
+.nameless-shell {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 72% -12%, rgba(111, 76, 255, .13), transparent 36%),
+    radial-gradient(ellipse at 8% 100%, rgba(65, 93, 190, .07), transparent 34%),
+    #08080c;
+}
+.nameless-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: .22;
+  background-image: linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(to bottom, black, transparent 78%);
+}
+.nameless-topbar {
+  position: relative;
+  background: rgba(9,9,14,.72) !important;
+  border-bottom-color: rgba(255,255,255,.075) !important;
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+.nameless-topbar > div:first-child > div {
+  gap: 12px;
+}
+.nameless-topbar select,
+.nameless-topbar button:not(:first-child) {
+  min-height: 36px;
+  border-radius: 13px;
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.nameless-topbar button:hover { transform: translateY(-1px); }
+.nameless-sidebar {
+  position: relative;
+  background: rgba(10,10,15,.9) !important;
+  border-right-color: rgba(255,255,255,.075) !important;
+  backdrop-filter: blur(26px) saturate(140%);
+}
+.nameless-sidebar > div:first-child {
+  height: 64px;
+  border-bottom-color: rgba(255,255,255,.075) !important;
+  padding-left: 19px;
+  padding-right: 16px;
+}
+.nameless-sidebar > nav { padding: 18px 12px 14px; }
+.nameless-sidebar > nav button {
+  min-height: 42px;
+  border-radius: 13px !important;
+  padding-left: 13px;
+  position: relative;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.nameless-sidebar > nav button:hover { transform: translateX(2px); }
+.nameless-sidebar > nav button[class*="bg-violet-600/12"] {
+  background: linear-gradient(100deg, rgba(139,92,246,.19), rgba(99,102,241,.075)) !important;
+  border-color: rgba(167,139,250,.22) !important;
+  box-shadow: inset 2px 0 0 rgba(167,139,250,.9), 0 8px 24px -18px rgba(139,92,246,.8);
+}
+.nameless-sidebar > nav button svg { transition: transform .2s ease; }
+.nameless-sidebar > nav button:hover svg { transform: scale(1.08); }
+.nameless-sidebar > div:nth-of-type(2) button,
+.nameless-sidebar input { border-radius: 13px !important; }
+.nameless-sidebar > div:last-child { border-top-color: rgba(255,255,255,.075) !important; }
+.nameless-main {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(99,102,241,.055), transparent 48%),
+    transparent;
+}
+.nameless-main > * { animation: nl-workspace-enter .38s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes nl-workspace-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.nameless-shell button, .nameless-shell input, .nameless-shell select, .nameless-shell textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+.nameless-shell button:focus-visible,
+.nameless-shell input:focus-visible,
+.nameless-shell select:focus-visible,
+.nameless-shell textarea:focus-visible {
+  outline: 2px solid rgba(167,139,250,.72);
+  outline-offset: 2px;
+}
+.nameless-shell [class*="rounded-2xl"][class*="border"] {
+  transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.nameless-shell .squircle-composer {
+  background: rgba(17,17,24,.94) !important;
+  border: 1px solid rgba(255,255,255,.075);
+  box-shadow: 0 28px 90px -44px rgba(0,0,0,.9), 0 0 0 1px rgba(139,92,246,.045), inset 0 1px rgba(255,255,255,.06);
+}
+.nameless-shell .squircle-composer-shell { filter: drop-shadow(0 12px 30px rgba(0,0,0,.22)); }
+.nameless-shell .squircle-composer textarea { min-height: 58px; }
+.nameless-shell .voice-mini-orb { box-shadow: 0 0 20px rgba(139,92,246,.45), inset 0 1px 4px rgba(255,255,255,.7); }
+.nameless-shell .nameless-prose { line-height: 1.75; }
+@media (max-width: 1023px) {
+  .nameless-sidebar { background: #0b0b10 !important; }
+  .nameless-topbar { height: 58px; padding-inline: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nameless-main > * { animation: none !important; }
+  .nameless-sidebar > nav button:hover, .nameless-topbar button:hover { transform: none; }
+}
