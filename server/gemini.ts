@@ -129,7 +129,7 @@ export function buildSystemInstruction(options: {
   return parts.join('\n\n');
 }
 
-export function resolveSafeGeminiModel(requestedModel?: string): string {
+export function resolveOpenRouterModel(requestedModel?: string): string {
   switch (requestedModel) {
     case 'nameless-v5-swift':
     case 'gemini-3.1-flash-lite':
@@ -200,7 +200,7 @@ export async function generateStructuredPdfDraft(params: {
     throw new Error('GEMINI_API_KEY is missing on the server.');
   }
 
-  const model = resolveSafeGeminiModel(params.model);
+  const model = resolveOpenRouterModel(params.model);
   const parts: Array<
     { text: string } | { inlineData: { mimeType: string; data: string } }
   > = [];
@@ -383,3 +383,4 @@ export async function synthesizeSpeechWav(params: {
   }
 
   throw new Error('OpenRouter speech generation failed; check OPENROUTER_TTS_MODEL supports audio output.');
+}
