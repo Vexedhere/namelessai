@@ -1,6 +1,10 @@
 import * as mammoth from "mammoth";
 import * as XLSX from "xlsx";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import path from "node:path";
+import { GlobalWorkerOptions, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+
+// Configure the Node-side PDF.js worker explicitly (required in serverless runtimes).
+GlobalWorkerOptions.workerSrc = path.join(process.cwd(), "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs");
 
 export type FileInput = { name?: string; mimeType?: string; base64?: string; textPreview?: string };
 
