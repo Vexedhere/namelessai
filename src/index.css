@@ -662,3 +662,305 @@ html[data-accent="obsidian"] .border-violet-500 { border-color: #71717a !importa
   .nameless-main > * { animation: none !important; }
   .nameless-sidebar > nav button:hover, .nameless-topbar button:hover { transform: none; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   NAMELESSAI — LIQUID GLASS REDESIGN
+   Deep-water surfaces, refracted light, soft fluid motion.
+   ═══════════════════════════════════════════════════════════════════════ */
+:root {
+  --liquid-ink: #070b15;
+  --liquid-panel: rgba(17, 25, 43, .58);
+  --liquid-panel-strong: rgba(19, 28, 48, .78);
+  --liquid-stroke: rgba(188, 218, 255, .13);
+  --liquid-cyan: #82e8f4;
+  --liquid-blue: #8ea8ff;
+  --liquid-lilac: #c0a7ff;
+  --liquid-text: #edf4ff;
+  --liquid-muted: #8f9eb7;
+}
+.nameless-shell {
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 74% 4%, rgba(64, 113, 190, .20), transparent 34%),
+    radial-gradient(ellipse at 8% 88%, rgba(72, 58, 151, .20), transparent 35%),
+    radial-gradient(ellipse at 52% 48%, rgba(18, 94, 112, .11), transparent 48%),
+    #070b15 !important;
+}
+.nameless-shell::before {
+  z-index: -2;
+  opacity: .42;
+  background:
+    radial-gradient(ellipse at 20% 15%, rgba(100, 207, 231, .10), transparent 34%),
+    radial-gradient(ellipse at 82% 76%, rgba(146, 122, 255, .12), transparent 38%);
+  background-size: 140% 140%;
+  animation: liquid-current 24s ease-in-out infinite alternate;
+}
+.nameless-shell::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -18%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 32% 25% at 24% 35%, rgba(75, 190, 215, .11), transparent 72%),
+    radial-gradient(ellipse 28% 34% at 76% 24%, rgba(128, 112, 244, .13), transparent 72%),
+    radial-gradient(ellipse 34% 28% at 63% 82%, rgba(62, 143, 180, .10), transparent 72%);
+  filter: blur(38px);
+  animation: liquid-drift 32s ease-in-out infinite alternate;
+}
+@keyframes liquid-current {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+@keyframes liquid-drift {
+  0% { transform: translate3d(-1.5%, -1%, 0) scale(.98) rotate(-2deg); }
+  50% { transform: translate3d(1.5%, 1%, 0) scale(1.04) rotate(2deg); }
+  100% { transform: translate3d(-.5%, 2%, 0) scale(1.01) rotate(-1deg); }
+}
+
+/* Translucent navigation and command bar */
+.nameless-sidebar {
+  background: rgba(8, 13, 25, .72) !important;
+  border-right: 1px solid rgba(185, 220, 255, .10) !important;
+  backdrop-filter: blur(34px) saturate(165%);
+  -webkit-backdrop-filter: blur(34px) saturate(165%);
+  box-shadow: 18px 0 60px -42px rgba(0,0,0,.85);
+}
+.nameless-sidebar > div:first-child {
+  border-bottom-color: rgba(185,220,255,.09) !important;
+}
+.nameless-sidebar > nav button {
+  border: 1px solid transparent;
+  color: #9eabc2;
+}
+.nameless-sidebar > nav button:hover {
+  background: rgba(164, 211, 255, .075) !important;
+  border-color: rgba(177, 218, 255, .10);
+  color: #eef7ff;
+}
+.nameless-sidebar > nav button[class*="bg-violet-600/12"] {
+  background: linear-gradient(115deg, rgba(94, 196, 218, .17), rgba(140, 129, 255, .15)) !important;
+  border: 1px solid rgba(155, 214, 244, .20) !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.10), 0 10px 32px -22px rgba(83,190,222,.55);
+}
+.nameless-topbar {
+  background: rgba(8, 13, 25, .62) !important;
+  border-bottom: 1px solid rgba(185, 220, 255, .10) !important;
+  backdrop-filter: blur(32px) saturate(175%);
+  -webkit-backdrop-filter: blur(32px) saturate(175%);
+}
+.nameless-topbar select,
+.nameless-topbar button {
+  background-color: rgba(180, 211, 255, .055) !important;
+  border-color: rgba(185, 220, 255, .13) !important;
+  color: #dbeaff;
+}
+.nameless-topbar button:hover,
+.nameless-topbar select:hover {
+  background-color: rgba(180, 220, 255, .12) !important;
+  border-color: rgba(130, 224, 242, .34) !important;
+}
+.nameless-main {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(105, 192, 224, .065), transparent 52%),
+    transparent !important;
+}
+
+/* Chat canvas and conversation surfaces */
+.liquid-chat-workspace {
+  color: var(--liquid-text);
+}
+.liquid-chat-workspace > div:nth-of-type(1) {
+  background: rgba(12, 19, 33, .20);
+}
+.liquid-chat-workspace > div:nth-of-type(2) {
+  border-color: rgba(184, 217, 255, .10) !important;
+  background: rgba(10, 17, 30, .44) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+}
+.liquid-chat-workspace > div.flex-1.min-h-0.flex.overflow-hidden {
+  background:
+    radial-gradient(ellipse at 48% 8%, rgba(83, 194, 216, .055), transparent 42%),
+    transparent;
+}
+.liquid-chat-workspace h1 {
+  letter-spacing: -.055em;
+  text-shadow: 0 10px 42px rgba(117, 190, 255, .12);
+}
+.liquid-chat-workspace figure blockquote {
+  color: #b6c6dc !important;
+}
+.liquid-chat-workspace > div.flex-1.min-h-0.flex.overflow-hidden > div:first-child {
+  scrollbar-color: rgba(147, 199, 230, .22) transparent;
+}
+.liquid-chat-workspace .squircle-composer-shell {
+  padding: 1px;
+  border-radius: 30px;
+  background: linear-gradient(130deg, rgba(130,232,244,.42), rgba(159,145,255,.30) 48%, rgba(255,255,255,.08));
+  box-shadow: 0 26px 90px -42px rgba(0,0,0,.95), 0 0 48px -32px rgba(107,209,229,.5);
+}
+.liquid-chat-workspace .squircle-composer-shell::before {
+  opacity: .22;
+  background: radial-gradient(260px circle at var(--mx) var(--my), rgba(130,232,244,.85), rgba(150,139,255,.5) 42%, transparent 76%);
+}
+.liquid-chat-workspace .squircle-composer-shell::after {
+  inset: -18px;
+  background: radial-gradient(ellipse at 50% 100%, rgba(77,185,218,.15), transparent 68%);
+  filter: blur(14px);
+  opacity: .85;
+}
+.liquid-chat-workspace .squircle-composer {
+  border: 1px solid rgba(194, 225, 255, .13);
+  border-radius: 29px;
+  background:
+    linear-gradient(145deg, rgba(31, 43, 65, .88), rgba(13, 21, 37, .92)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.13),
+    inset 0 -18px 35px rgba(3, 9, 20, .18),
+    0 22px 60px -34px rgba(0,0,0,.95) !important;
+  backdrop-filter: blur(36px) saturate(180%);
+  -webkit-backdrop-filter: blur(36px) saturate(180%);
+}
+.liquid-chat-workspace .squircle-composer textarea {
+  color: #f1f7ff !important;
+}
+.liquid-chat-workspace .squircle-composer textarea::placeholder {
+  color: #8293ad !important;
+}
+.liquid-chat-workspace .squircle-composer button:not([type="submit"]) {
+  color: #b7c8df;
+}
+.liquid-chat-workspace .squircle-composer button:hover {
+  background: rgba(155, 216, 241, .10);
+}
+.liquid-chat-workspace .squircle-composer button[type="submit"] {
+  background: linear-gradient(145deg, #8be8f0, #8f9eff) !important;
+  color: #08121d !important;
+  box-shadow: 0 8px 24px -9px rgba(111, 211, 231, .65) !important;
+}
+.liquid-chat-workspace .voice-mini-orb {
+  background:
+    radial-gradient(circle at 32% 22%, #fff 0%, #b8f5f5 8%, #6acfe0 30%, #6e82e9 63%, #34376d 100%);
+  box-shadow: 0 0 22px rgba(100, 211, 232, .42), inset 0 2px 8px rgba(255,255,255,.8), inset 0 -5px 10px rgba(12,24,52,.5);
+}
+
+/* File rail becomes a floating glass dock */
+.liquid-chat-workspace aside {
+  background: rgba(13, 22, 39, .55) !important;
+  border-left: 1px solid rgba(186, 222, 255, .12) !important;
+  backdrop-filter: blur(30px) saturate(165%);
+  -webkit-backdrop-filter: blur(30px) saturate(165%);
+}
+.liquid-chat-workspace aside button {
+  border-color: rgba(184, 219, 255, .12) !important;
+  background-color: rgba(181, 218, 255, .045);
+}
+.liquid-chat-workspace aside button:hover:not(:disabled) {
+  border-color: rgba(119, 221, 237, .35) !important;
+  background-color: rgba(102, 202, 222, .10) !important;
+}
+.liquid-chat-workspace aside > div:last-child {
+  background: rgba(163, 211, 242, .045) !important;
+}
+
+/* Message actions, cards and controls share the same tactile glass language */
+.liquid-chat-workspace button,
+.nameless-shell button,
+.nameless-shell input,
+.nameless-shell select {
+  -webkit-tap-highlight-color: transparent;
+}
+.liquid-chat-workspace button {
+  transition: transform .22s cubic-bezier(.2,.8,.2,1), border-color .22s ease, background .22s ease, box-shadow .22s ease;
+}
+.liquid-chat-workspace button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.liquid-chat-workspace button:active:not(:disabled) {
+  transform: translateY(0) scale(.985);
+}
+.nameless-shell [class*="rounded-2xl"][class*="border"],
+.nameless-shell [class*="rounded-3xl"][class*="border"] {
+  border-color: rgba(184, 219, 255, .12);
+}
+.nameless-shell .nameless-prose pre {
+  border-color: rgba(142, 211, 245, .18);
+  background: rgba(4, 10, 21, .82);
+  box-shadow: inset 0 1px rgba(255,255,255,.06);
+}
+.nameless-shell .nameless-prose blockquote {
+  border-color: rgba(127, 213, 232, .20);
+  background: rgba(89, 184, 211, .075);
+}
+.nameless-shell ::selection {
+  background: rgba(117, 212, 232, .30);
+  color: #fff;
+}
+
+/* Light mode keeps the watery translucency without turning grey */
+html:not(.dark) .nameless-shell {
+  background:
+    radial-gradient(ellipse at 76% 0%, rgba(105, 203, 226, .22), transparent 38%),
+    radial-gradient(ellipse at 10% 90%, rgba(159, 148, 255, .18), transparent 38%),
+    #eaf2f8 !important;
+}
+html:not(.dark) .nameless-shell::before { opacity: .30; }
+html:not(.dark) .nameless-sidebar {
+  background: rgba(244, 250, 255, .70) !important;
+  border-right-color: rgba(91, 139, 169, .16) !important;
+  box-shadow: 14px 0 50px -40px rgba(45, 86, 112, .35);
+}
+html:not(.dark) .nameless-sidebar > nav button { color: #52667d; }
+html:not(.dark) .nameless-sidebar > nav button:hover { color: #172d43; background: rgba(94, 183, 207, .10) !important; }
+html:not(.dark) .nameless-sidebar > nav button[class*="bg-violet-600/12"] {
+  color: #244e68;
+  background: linear-gradient(110deg, rgba(111, 213, 224, .22), rgba(165, 154, 255, .18)) !important;
+}
+html:not(.dark) .nameless-topbar {
+  background: rgba(244, 250, 255, .68) !important;
+  border-bottom-color: rgba(91, 139, 169, .16) !important;
+}
+html:not(.dark) .nameless-topbar select,
+html:not(.dark) .nameless-topbar button {
+  color: #344b64;
+  background: rgba(255,255,255,.50) !important;
+  border-color: rgba(103, 151, 180, .18) !important;
+}
+html:not(.dark) .nameless-main { background: rgba(240, 248, 252, .25) !important; }
+html:not(.dark) .liquid-chat-workspace { color: #182b40; }
+html:not(.dark) .liquid-chat-workspace > div:nth-of-type(2) {
+  background: rgba(245, 251, 255, .66) !important;
+  border-color: rgba(99, 148, 179, .16) !important;
+}
+html:not(.dark) .liquid-chat-workspace figure blockquote { color: #52677e !important; }
+html:not(.dark) .liquid-chat-workspace .squircle-composer-shell {
+  background: linear-gradient(130deg, rgba(68,176,202,.48), rgba(139,127,235,.34), rgba(255,255,255,.8));
+  box-shadow: 0 22px 65px -38px rgba(48, 111, 142, .48);
+}
+html:not(.dark) .liquid-chat-workspace .squircle-composer {
+  background: linear-gradient(145deg, rgba(255,255,255,.92), rgba(233,244,251,.90)) !important;
+  border-color: rgba(255,255,255,.86);
+  box-shadow: inset 0 1px 0 #fff, 0 18px 50px -32px rgba(45,88,117,.42) !important;
+}
+html:not(.dark) .liquid-chat-workspace .squircle-composer textarea { color: #1c344b !important; }
+html:not(.dark) .liquid-chat-workspace .squircle-composer textarea::placeholder { color: #8298ad !important; }
+html:not(.dark) .liquid-chat-workspace aside {
+  background: rgba(241, 249, 253, .70) !important;
+  border-left-color: rgba(99, 148, 179, .16) !important;
+}
+html:not(.dark) .liquid-chat-workspace aside button { background-color: rgba(255,255,255,.50); }
+html:not(.dark) .liquid-chat-workspace aside > div:last-child { background: rgba(255,255,255,.45) !important; }
+
+@media (max-width: 1023px) {
+  .nameless-shell::after { inset: -28%; opacity: .65; }
+  .nameless-sidebar { backdrop-filter: blur(28px) saturate(160%); }
+  .nameless-topbar { min-height: 58px; }
+  .liquid-chat-workspace aside { display: none !important; }
+  .liquid-chat-workspace .squircle-composer-shell { border-radius: 24px; }
+  .liquid-chat-workspace .squircle-composer { border-radius: 23px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nameless-shell::before, .nameless-shell::after { animation: none !important; }
+  .liquid-chat-workspace button { transition: none !important; }
+}

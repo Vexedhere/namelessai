@@ -562,7 +562,7 @@ export function ChatWorkspace({
   const firstName = user?.displayName?.trim().split(/\s+/)[0];
 
   return (
-    <div className="flex flex-col h-full min-h-0 relative">
+    <div className="liquid-chat-workspace flex flex-col h-full min-h-0 relative">
       {/* Incognito disclosure banner */}
       {incognito && (
         <div className="px-4 sm:px-6 py-2 bg-amber-500/12 border-b border-amber-500/25 flex items-center justify-between gap-4 shrink-0">
