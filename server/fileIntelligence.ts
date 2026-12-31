@@ -21,7 +21,7 @@ function decodeBase64(value: string): Buffer {
 }
 
 async function extractPdf(buffer: Buffer): Promise<{ text: string; pages: number }> {
-  const task = getDocument({ data: new Uint8Array(buffer), useSystemFonts: true, isEvalSupported: false, disableFontFace: true });
+  const task = getDocument({ data: new Uint8Array(buffer), useSystemFonts: true, disableFontFace: true });
   const pdf = await task.promise;
   const pageTexts: string[] = [];
   try {

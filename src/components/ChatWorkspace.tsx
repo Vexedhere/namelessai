@@ -451,7 +451,7 @@ export function ChatWorkspace({
         }
         if (extension === 'pdf') {
           const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-          const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), disableWorker: true, isEvalSupported: false }).promise;
+          const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
           const pages: string[] = [];
           try {
             const count = Math.min(pdf.numPages, 120);
