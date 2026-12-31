@@ -407,13 +407,17 @@ export function ChatWorkspace({
       }
 
       const id = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const extension = file.name.toLowerCase().split('.').pop() || '';
+      const isStructuredDocument = ['pdf', 'docx', 'xlsx', 'xls'].includes(extension);
+      const isImage = file.type.startsWith('image/');
+      const isAudio = file.type.startsWith('audio/');
       const isTextLike =
         file.type.startsWith('text/') ||
         file.type === 'application/json' ||
         file.type === 'application/xml' ||
         TEXT_EXTENSIONS.test(file.name);
 
-      if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.type.startsWith('audio/')) {
+      if (isImage || isAudio || isStructuredDocument) {
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
@@ -424,10 +428,15 @@ export function ChatWorkspace({
         next.push({
           id,
           name: file.name,
-          mimeType: file.type,
+          mimeType: file.type || (
+            extension === 'pdf' ? 'application/pdf' :
+            extension === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' :
+            extension === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' :
+            extension === 'xls' ? 'application/vnd.ms-excel' : 'application/octet-stream'
+          ),
           size: file.size,
           base64,
-          dataUrl: file.type.startsWith('image/') ? dataUrl : undefined,
+          dataUrl: isImage ? dataUrl : undefined,
         });
       } else if (isTextLike) {
         const text = await file.text();
@@ -436,13 +445,13 @@ export function ChatWorkspace({
           name: file.name,
           mimeType: file.type || 'text/plain',
           size: file.size,
-          textPreview: text.slice(0, 36000),
+          textPreview: text.slice(0, 120000),
         });
       } else {
         onNotify(
           'warning',
           'Unsupported attachment format',
-          `"${file.name}" is not supported. Attach images, PDFs, audio, CSV, JSON, Markdown, or code/text files.`
+          `"${file.name}" is not supported. Attach PDF, Word, Excel, images, audio, CSV, JSON, Markdown, or code/text files.`
         );
       }
     }
@@ -969,7 +978,7 @@ export function ChatWorkspace({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.txt,.md,.csv,.json,.ts,.tsx,.js,.py,.html,.css,.sql,.xml,.yaml,.yml,.log,image/*,audio/*"
+                  accept=".pdf,.docx,.xlsx,.xls,.txt,.md,.csv,.json,.ts,.tsx,.js,.py,.html,.css,.sql,.xml,.yaml,.yml,.log,image/*,audio/*"
                   onChange={handleFileSelect}
                   className="hidden"
                 />
@@ -978,7 +987,7 @@ export function ChatWorkspace({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={streaming}
-                  title="Attach images, PDFs, code, CSV, JSON, or audio (drag & drop or paste supported)"
+                  title="Attach PDF, Word, Excel, images, code, CSV, JSON, or audio (drag & drop or paste supported)"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 >
                   <Paperclip className="w-3.5 h-3.5" />
