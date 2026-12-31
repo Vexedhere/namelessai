@@ -53,19 +53,25 @@ function openRouterModelFor(id: string): string {
   return process.env.OPENROUTER_DEFAULT_MODEL || "openai/gpt-4o-mini";
 }
 
+type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
+
 function toGeminiContents(messages: PreparedMessage[]) {
-  return messages.map((message) => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: message.content.flatMap((part) => {
-      if (part.type === "text") return [{ text: String(part.text || "") }];
-      if (part.type === "image_url") {
+  return messages.map((message) => {
+    const parts: GeminiPart[] = [];
+    for (const part of message.content) {
+      if (part.type === "text") {
+        parts.push({ text: String(part.text || "") });
+      } else if (part.type === "image_url") {
         const dataUrl = String(part.image_url?.url || "");
         const match = dataUrl.match(/^data:([^;,]+);base64,(.+)$/s);
-        return match ? [{ inlineData: { mimeType: match[1], data: match[2] } }] : [];
+        if (match) parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
       }
-      return [];
-    }),
-  }));
+    }
+    return {
+      role: message.role === "assistant" ? "model" : "user",
+      parts,
+    };
+  });
 }
 
 function toOpenRouterMessages(messages: PreparedMessage[], system: string) {
