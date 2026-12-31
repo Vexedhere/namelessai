@@ -49,6 +49,7 @@ interface ChatWorkspaceProps {
   onConvertConversationToPdf: (conv: Conversation, customPrompt?: string) => void;
   onNavigate: (tab: WorkspaceTab) => void;
   onNotify: (type: 'info' | 'success' | 'warning' | 'error', title: string, description?: string) => void;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
 }
 
 const WELCOME_QUOTES: Array<{ text: string; author: string }> = [
@@ -166,11 +167,16 @@ export function ChatWorkspace({
   onConvertConversationToPdf,
   onNavigate,
   onNotify,
+  onUpdateSettings,
 }: ChatWorkspaceProps) {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [draggingOver, setDraggingOver] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [nameAiOpen, setNameAiOpen] = useState(false);
+  const [draftAiName, setDraftAiName] = useState(settings.aiName);
+  const [draftAvatar, setDraftAvatar] = useState(settings.avatarStyle);
+  const [draftPersonality, setDraftPersonality] = useState(settings.personality);
 
   // Pick a fresh non-repeating quote on every page visit / refresh
   const quote = useMemo(() => pickFreshQuote(), []);
@@ -630,9 +636,11 @@ export function ChatWorkspace({
             </div>
 
             {/* Welcome Greeting */}
-            <h1 className="text-3xl sm:text-5xl font-display font-semibold tracking-tight text-zinc-950 dark:text-white text-balance">
-              {firstName ? `Welcome, ${firstName}` : 'Welcome'}
-            </h1>
+            <div className="storm-hero">
+              <p className="mb-4 text-[10px] font-semibold uppercase tracking-[.28em] text-sky-300/85">A quieter kind of intelligence</p>
+              <h1 className="text-3xl sm:text-5xl font-display font-semibold tracking-tight text-white text-balance"><span>Let the ideas</span><br /><span className="storm-hero-accent">find their light.</span></h1>
+              <p className="mt-5 text-sm sm:text-base text-slate-300/80">A thought, a question, a wild idea. Start anywhere.</p>
+            </div>
 
             {/* Fresh Quote on Every Visit / Refresh */}
             <figure className="mt-4 max-w-xl px-4">
@@ -648,6 +656,10 @@ export function ChatWorkspace({
               {settings.aiName} · {activeModelName} · {settings.personality} mode ·{' '}
               {incognito ? 'Incognito session' : user ? 'Workspace synced' : 'Guest workspace'}
             </p>
+            <button type="button" onClick={() => { setDraftAiName(settings.aiName); setDraftAvatar(settings.avatarStyle); setDraftPersonality(settings.personality); setNameAiOpen(true); }} className="name-ai-entry mt-6 inline-flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all hover:-translate-y-0.5">
+              <span className="name-ai-orb"><Sparkles className="h-5 w-5" /></span>
+              <span><span className="block text-xs font-semibold text-white">Name your AI</span><span className="mt-1 block text-[11px] text-slate-400">Give it an identity, avatar and personality</span></span><span className="ml-2 text-sky-200">↗</span>
+            </button>
 
             {/* Starter Cards positioned cleanly in the upper workspace above the bottom chatbox */}
             <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mt-8">
@@ -1193,5 +1205,16 @@ export function ChatWorkspace({
         </div>
       </div>
     </div>
+      {nameAiOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020711]/80 p-4 backdrop-blur-xl" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNameAiOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="name-ai-title" className="name-ai-dialog w-full max-w-lg rounded-[30px] p-6">
+            <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[.24em] text-sky-300">Make it yours</p><h2 id="name-ai-title" className="mt-2 text-2xl font-semibold tracking-tight text-white">Name your AI</h2><p className="mt-1 text-sm text-slate-400">Give your assistant an identity that feels like yours.</p></div><button type="button" onClick={() => setNameAiOpen(false)} aria-label="Close" className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button></div>
+            <label className="mt-6 block text-xs font-medium text-slate-300">Assistant name<input autoFocus maxLength={60} value={draftAiName} onChange={(event) => setDraftAiName(event.target.value)} placeholder="e.g. Jarvis, Nova, Atlas" className="mt-2 w-full rounded-2xl border border-sky-100/15 bg-black/25 px-4 py-3 text-sm text-white outline-none focus:border-sky-300/60" /></label>
+            <div className="mt-5"><p className="text-xs font-medium text-slate-300">Choose its aura</p><div className="mt-3 flex flex-wrap gap-2">{(['obsidian','violet','graphite','emerald','amber'] as const).map((avatar) => <button key={avatar} type="button" onClick={() => setDraftAvatar(avatar)} aria-pressed={draftAvatar === avatar} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs capitalize transition ${draftAvatar === avatar ? 'border-sky-300/50 bg-sky-300/10 text-white' : 'border-white/10 bg-white/[.03] text-slate-400 hover:border-white/20'}`}><AiAvatar style={avatar} size="sm" />{avatar}</button>)}</div></div>
+            <label className="mt-5 block text-xs font-medium text-slate-300">Personality<select value={draftPersonality} onChange={(event) => setDraftPersonality(event.target.value as UserSettings['personality'])} className="mt-2 w-full rounded-2xl border border-sky-100/15 bg-[#0b1728] px-4 py-3 text-sm text-white outline-none focus:border-sky-300/60"><option value="concise">Concise — clear and direct</option><option value="creative">Creative — imaginative and expressive</option><option value="socratic">Socratic — asks thoughtful questions</option><option value="hype">Hype — energetic and encouraging</option></select></label>
+            <button type="button" onClick={() => { onUpdateSettings({ aiName: draftAiName.trim() || 'NamelessAI', avatarStyle: draftAvatar, personality: draftPersonality }); setNameAiOpen(false); onNotify('success','AI identity updated','Your assistant will use this name and personality in future chats.'); }} className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-300 to-indigo-300 px-4 py-3 text-sm font-semibold text-[#07111e] shadow-[0_12px_40px_-18px_rgba(105,211,240,.75)] transition hover:brightness-110"><Sparkles className="h-4 w-4" />Save identity</button>
+          </section>
+        </div>
+      )}
   );
 }

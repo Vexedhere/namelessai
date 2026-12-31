@@ -806,6 +806,7 @@ export default function App() {
               onConvertConversationToPdf={handleConvertToPdf}
               onNavigate={setActiveTab}
               onNotify={notify}
+              onUpdateSettings={handleUpdateSettings}
             />
           )}
 
