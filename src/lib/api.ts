@@ -81,7 +81,16 @@ export async function streamChatCompletion(params: {
     headers,
     signal: params.signal,
     body: JSON.stringify({
-      messages: params.messages,
+      // Only the newest user turn needs binary image bytes. Older document attachments
+      // already carry extracted text; re-sending historical images causes payload growth.
+      messages: params.messages.map((message, index) => ({
+        ...message,
+        attachments: message.attachments?.map((attachment) => {
+          const isLatestTurn = index === params.messages.length - 1;
+          if (isLatestTurn || !attachment.base64) return attachment;
+          return { ...attachment, base64: undefined, dataUrl: undefined };
+        }),
+      })),
       model: params.model,
       stream: true,
       aiName: params.settings.aiName,

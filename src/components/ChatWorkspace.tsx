@@ -399,70 +399,97 @@ export function ChatWorkspace({
   const ingestFiles = async (files: File[]) => {
     if (files.length === 0) return;
     const next: ChatAttachment[] = [];
-
     for (const file of files.slice(0, 6)) {
       if (file.size > 10 * 1024 * 1024) {
-        onNotify('error', 'File too large', `"${file.name}" exceeds the 10 MB attachment limit.`);
+        onNotify('error', 'File too large', '"' + file.name + '" exceeds the 10 MB attachment limit.');
         continue;
       }
-
-      const id = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const id = 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const extension = file.name.toLowerCase().split('.').pop() || '';
-      const isStructuredDocument = ['pdf', 'docx', 'xlsx', 'xls'].includes(extension);
+      const mimeType = file.type || (
+        extension === 'pdf' ? 'application/pdf' :
+        extension === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' :
+        extension === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' :
+        extension === 'xls' ? 'application/vnd.ms-excel' : 'application/octet-stream'
+      );
       const isImage = file.type.startsWith('image/');
       const isAudio = file.type.startsWith('audio/');
-      const isTextLike =
-        file.type.startsWith('text/') ||
-        file.type === 'application/json' ||
-        file.type === 'application/xml' ||
-        TEXT_EXTENSIONS.test(file.name);
-
-      if (isImage || isAudio || isStructuredDocument) {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => reject(new Error('Failed to read file.'));
-          reader.readAsDataURL(file);
-        });
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-        next.push({
-          id,
-          name: file.name,
-          mimeType: file.type || (
-            extension === 'pdf' ? 'application/pdf' :
-            extension === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' :
-            extension === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' :
-            extension === 'xls' ? 'application/vnd.ms-excel' : 'application/octet-stream'
-          ),
-          size: file.size,
-          base64,
-          dataUrl: isImage ? dataUrl : undefined,
-        });
-      } else if (isTextLike) {
-        const text = await file.text();
-        next.push({
-          id,
-          name: file.name,
-          mimeType: file.type || 'text/plain',
-          size: file.size,
-          textPreview: text.slice(0, 120000),
-        });
-      } else {
-        onNotify(
-          'warning',
-          'Unsupported attachment format',
-          `"${file.name}" is not supported. Attach PDF, Word, Excel, images, audio, CSV, JSON, Markdown, or code/text files.`
-        );
+      const isTextLike = file.type.startsWith('text/') || file.type === 'application/json' ||
+        file.type === 'application/xml' || TEXT_EXTENSIONS.test(file.name);
+      try {
+        if (isImage) {
+          const bitmap = await createImageBitmap(file);
+          const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Image processing is unavailable in this browser.');
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const blob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not compress image.')), 'image/jpeg', 0.58);
+          });
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Could not read compressed image.'));
+            reader.readAsDataURL(blob);
+          });
+          if (blob.size > 450 * 1024) throw new Error('Compressed image is still too large. Please use a smaller image.');
+          next.push({ id, name: file.name, mimeType: 'image/jpeg', size: blob.size, base64: dataUrl.split(',')[1], dataUrl });
+          continue;
+        }
+        if (isAudio) {
+          onNotify('warning', 'Use Voice transcription', '"' + file.name + '" should be transcribed in Voice before attaching its transcript to chat.');
+          continue;
+        }
+        if (isTextLike) {
+          const text = await file.text();
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: text.slice(0, 120000) });
+          continue;
+        }
+        if (extension === 'pdf') {
+          const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+          const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), disableWorker: true, isEvalSupported: false }).promise;
+          const pages: string[] = [];
+          try {
+            const count = Math.min(pdf.numPages, 120);
+            for (let pageNumber = 1; pageNumber <= count; pageNumber += 1) {
+              const page = await pdf.getPage(pageNumber);
+              const content = await page.getTextContent();
+              pages.push('[Page ' + pageNumber + ']\n' + content.items.map((item: any) => typeof item.str === 'string' ? item.str : '').filter(Boolean).join(' '));
+              page.cleanup();
+            }
+            if (pdf.numPages > count) pages.push('[Only the first ' + count + ' of ' + pdf.numPages + ' pages were extracted.]');
+          } finally { await pdf.destroy(); }
+          const extracted = pages.join('\n\n').trim();
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted || '[No selectable text found. This PDF may be scanned or image-only; OCR is required.]' });
+          continue;
+        }
+        if (extension === 'docx') {
+          const mammoth = await import('mammoth/mammoth.browser');
+          const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: result.value.slice(0, 120000) });
+          continue;
+        }
+        if (extension === 'xlsx' || extension === 'xls') {
+          const XLSX = await import('xlsx');
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+          const extracted = workbook.SheetNames.slice(0, 30).map((sheetName) =>
+            '[Sheet: ' + sheetName + ']\n' + XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { blankrows: false })
+          ).join('\n\n');
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted.slice(0, 120000) });
+          continue;
+        }
+        onNotify('warning', 'Unsupported attachment format', '"' + file.name + '" is not supported. Attach PDF, Word, Excel, images, CSV, JSON, Markdown, or code/text files.');
+      } catch (error) {
+        onNotify('error', 'Could not read file', '"' + file.name + '": ' + (error instanceof Error ? error.message : 'unknown error'));
       }
     }
-
     if (next.length > 0) {
       setAttachments((prev) => [...prev, ...next].slice(0, 6));
-      onNotify(
-        'success',
-        `${next.length} file${next.length === 1 ? '' : 's'} attached`,
-        'NamelessAI will inspect the attached content when you send.'
-      );
+      onNotify('success', next.length + ' file' + (next.length === 1 ? '' : 's') + ' attached', 'Documents are extracted on your device; only compact text and compressed images are sent to NamelessAI.');
     }
   };
 
