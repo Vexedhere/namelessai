@@ -436,7 +436,7 @@ export function ChatWorkspace({
             reader.onerror = () => reject(new Error('Could not read compressed image.'));
             reader.readAsDataURL(blob);
           });
-          if (blob.size > 450 * 1024) throw new Error('Compressed image is still too large. Please use a smaller image.');
+          if (blob.size > 200 * 1024) throw new Error('Compressed image is still too large. Please use a smaller image.');
           next.push({ id, name: file.name, mimeType: 'image/jpeg', size: blob.size, base64: dataUrl.split(',')[1], dataUrl });
           continue;
         }
@@ -446,7 +446,7 @@ export function ChatWorkspace({
         }
         if (isTextLike) {
           const text = await file.text();
-          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: text.slice(0, 120000) });
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: text.slice(0, 60000) });
           continue;
         }
         if (extension === 'pdf') {
@@ -470,7 +470,7 @@ export function ChatWorkspace({
         if (extension === 'docx') {
           const mammoth = await import('mammoth/mammoth.browser');
           const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: result.value.slice(0, 120000) });
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: result.value.slice(0, 60000) });
           continue;
         }
         if (extension === 'xlsx' || extension === 'xls') {
@@ -479,7 +479,7 @@ export function ChatWorkspace({
           const extracted = workbook.SheetNames.slice(0, 30).map((sheetName) =>
             '[Sheet: ' + sheetName + ']\n' + XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { blankrows: false })
           ).join('\n\n');
-          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted.slice(0, 120000) });
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted.slice(0, 60000) });
           continue;
         }
         onNotify('warning', 'Unsupported attachment format', '"' + file.name + '" is not supported. Attach PDF, Word, Excel, images, CSV, JSON, Markdown, or code/text files.');
