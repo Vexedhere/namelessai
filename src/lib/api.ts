@@ -1,4 +1,4 @@
-import { getFirebaseIdToken, getGoogleAccessToken } from './firebaseAuth';
+import { getSupabaseAccessToken, getGoogleAccessToken } from './supabaseAuth';
 import type {
   AgentRun,
   AgentStep,
@@ -26,7 +26,7 @@ async function buildHeaders(options?: {
   if (options?.json !== false) {
     headers['Content-Type'] = 'application/json';
   }
-  const idToken = await getFirebaseIdToken();
+  const idToken = await getSupabaseAccessToken();
   if (idToken) {
     headers['Authorization'] = `Bearer ${idToken}`;
   }
