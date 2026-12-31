@@ -621,7 +621,8 @@ export function ChatWorkspace({
       )}
 
       {/* Upper Viewport: Welcome + Fresh Quote + Starter Cards OR Message Thread */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto px-4 sm:px-6">
         {!hasMessages ? (
           <div className="min-h-full max-w-3xl mx-auto py-8 sm:py-12 flex flex-col items-center justify-center text-center">
             {/* Sculpted Nameless Emblem */}
@@ -877,6 +878,72 @@ export function ChatWorkspace({
             <div ref={bottomRef} />
           </div>
         )}
+        </div>
+
+        {/* Desktop File Intelligence rail */}
+        <aside className="hidden xl:flex w-[286px] 2xl:w-[310px] shrink-0 flex-col gap-4 border-l border-zinc-200/70 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-[#0D0D12]/90 px-4 py-5 overflow-y-auto">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-violet-500/12 text-violet-500 flex items-center justify-center"><FileText className="w-4 h-4" /></span>
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">File Intelligence</h2>
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">Your documents, understood.</p>
+            </div>
+            <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500">{attachments.length}/6</span>
+          </div>
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={streaming || attachments.length >= 6} className="group rounded-2xl border border-dashed border-violet-500/35 bg-violet-500/[0.045] dark:bg-violet-500/[0.07] hover:bg-violet-500/[0.09] hover:border-violet-500/60 px-4 py-5 text-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/12 text-violet-500 group-hover:scale-105 transition-transform"><Upload className="w-5 h-5" /></span>
+            <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-100">Add files to analyse</span>
+            <span className="block mt-1.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">PDF, Word, Excel, images, code and data</span>
+          </button>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[10px] font-semibold tracking-[0.14em] text-zinc-500 dark:text-zinc-400">CURRENT FILES</h3>
+              {attachments.length > 0 && <button type="button" onClick={() => setAttachments([])} className="text-[10px] text-zinc-500 hover:text-red-400 transition-colors">Clear all</button>}
+            </div>
+            {attachments.length === 0 ? (
+              <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] px-3 py-4">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">Files you attach appear here with their extraction status, ready to use in your conversation.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {attachments.map((att) => (
+                  <div key={att.id} className="flex items-center gap-2.5 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/80 dark:bg-white/[0.035] p-2.5 min-w-0">
+                    <span className="w-8 h-9 shrink-0 rounded-lg bg-violet-500/10 text-violet-500 flex items-center justify-center">
+                      {att.mimeType === 'application/pdf' ? <FileText className="w-4 h-4" /> : att.dataUrl ? <ImageIcon className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11px] font-medium text-zinc-800 dark:text-zinc-200">{att.name}</span>
+                      <span className="block mt-0.5 text-[9.5px] text-zinc-500 dark:text-zinc-400">
+                        {att.textPreview
+                          ? att.textPreview.startsWith('[No selectable text') ? 'Scanned · OCR needed' : att.textPreview.length.toLocaleString() + ' chars extracted'
+                          : att.dataUrl ? 'Image optimised' : formatBytes(att.size)}
+                      </span>
+                    </span>
+                    <button type="button" onClick={() => setAttachments((prev) => prev.filter((item) => item.id !== att.id))} aria-label={'Remove ' + att.name} className="p-1 rounded-md text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="space-y-2 pt-1">
+            <h3 className="text-[10px] font-semibold tracking-[0.14em] text-zinc-500 dark:text-zinc-400">QUICK ACTIONS</h3>
+            {[
+              { title: 'Summarise files', detail: 'Get the key points and takeaways.', prompt: 'Summarise the attached files. Give me the key points, important details and actionable takeaways.' },
+              { title: 'Compare documents', detail: 'Find differences and overlapping facts.', prompt: 'Compare the attached files. Highlight differences, overlaps, contradictions and important changes.' },
+              { title: 'Ask your files', detail: 'Get answers grounded in attachments.', prompt: 'Analyse the attached files and answer my questions using evidence from the documents. Cite page or section references where possible.' },
+            ].map((action) => (
+              <button key={action.title} type="button" disabled={attachments.length === 0 || streaming} onClick={() => { setInput(action.prompt); textareaRef.current?.focus(); }} className="w-full flex items-start gap-3 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/75 dark:bg-white/[0.025] hover:border-violet-500/35 hover:bg-violet-500/[0.045] px-3 py-3 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                <Sparkles className="w-4 h-4 mt-0.5 text-violet-500 shrink-0" />
+                <span className="min-w-0"><span className="block text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">{action.title}</span><span className="block mt-1 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">{action.detail}</span></span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-auto rounded-xl border border-zinc-200/70 dark:border-white/[0.06] bg-white/60 dark:bg-white/[0.02] px-3 py-2.5">
+            <p className="text-[9.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">Up to 6 files · 10 MB each. Documents are extracted locally where supported before compact context is sent.</p>
+          </div>
+        </aside>
       </div>
 
       {/* Bottom-Anchored Edge-Glowing Squircle Chatbox */}
