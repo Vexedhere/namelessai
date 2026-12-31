@@ -457,7 +457,6 @@ export function ChatWorkspace({
             'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.394/pdf.worker.min.mjs';
           const pdf = await pdfjs.getDocument({
             data: new Uint8Array(await file.arrayBuffer()),
-            isEvalSupported: false,
           }).promise;
           const pages: string[] = [];
           try {
