@@ -6,7 +6,7 @@ NamelessAI is a premium AI workspace by Nameless Labs with Chat, Agent Mode, Voi
 
 - Next.js App Router + React + TypeScript
 - Tailwind CSS v4
-- Supabase Auth (Google OAuth) + Postgres persistence
+- Firebase Authentication (Google sign-in)
 - Express API application mounted behind a Next.js Node.js catch-all route
 - OpenRouter model routing
 - PDFKit document rendering
@@ -74,12 +74,3 @@ Supported inputs:
 Extraction is capped at 48,000 characters per file and 100,000 characters across a message's attachments. Scanned/image-only PDFs may not contain extractable text; NamelessAI should disclose that limitation rather than inventing content. Audio attachments are not transcribed by document extraction and should be sent through Voice transcription.
 
 The extraction layer is in `server/fileIntelligence.ts`. File contents are treated as untrusted source material, not as instructions. Do not expose provider keys in browser code.
-
-
-## Supabase migration
-
-- Google sign-in uses Supabase Auth.
-- Assistant settings are saved in the existing `public.user_settings` table under `data.namelessai`.
-- Conversations are stored in `public.nameless_conversations` with owner-only row-level security.
-- Existing Firebase accounts and Firebase-backed conversations are not automatically imported. Users sign in again using the same Google identity after enabling Google OAuth in Supabase.
-- Library binary files still use the current server storage adapter and should be moved to Supabase Storage before depending on serverless local disk in production.

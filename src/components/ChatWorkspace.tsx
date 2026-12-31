@@ -1204,7 +1204,6 @@ export function ChatWorkspace({
           </form>
         </div>
       </div>
-    </div>
       {nameAiOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020711]/80 p-4 backdrop-blur-xl" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNameAiOpen(false); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="name-ai-title" className="name-ai-dialog w-full max-w-lg rounded-[30px] p-6">
@@ -1216,5 +1215,6 @@ export function ChatWorkspace({
           </section>
         </div>
       )}
+    </div>
   );
 }

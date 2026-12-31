@@ -18,7 +18,7 @@ import {
   googleSignIn,
   initAuth,
   logout,
-} from './lib/supabaseAuth';
+} from './lib/firebaseAuth';
 import {
   DEFAULT_SETTINGS,
   type AuthUserProfile,
@@ -338,10 +338,24 @@ export default function App() {
   const handleGoogleSignIn = async () => {
     setAuthLoading(true);
     try {
-      await googleSignIn();
-      notify('info', 'Continue with Google', 'Complete the secure Supabase sign-in to open your workspace.');
+      const result = await googleSignIn();
+      setUser(result.user);
+      setGoogleConnected(Boolean(result.accessToken));
+      notify(
+        'success',
+        `Signed in as ${result.user.displayName}`,
+        result.accessToken
+          ? 'Library sync, Gmail, and Google Drive are now active.'
+          : 'Account connected.'
+      );
     } catch (err: any) {
-      notify('error', 'Google sign-in failed', err instanceof Error ? err.message : 'Unable to authenticate with Google.');
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        notify(
+          'error',
+          'Google sign-in failed',
+          err instanceof Error ? err.message : 'Unable to authenticate with Google.'
+        );
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -806,7 +820,6 @@ export default function App() {
               onConvertConversationToPdf={handleConvertToPdf}
               onNavigate={setActiveTab}
               onNotify={notify}
-              onUpdateSettings={handleUpdateSettings}
             />
           )}
 

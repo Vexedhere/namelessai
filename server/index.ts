@@ -35,13 +35,19 @@ import {
   type AuthedRequest,
 } from './security.ts';
 import {
-  createLibraryFolder, deleteLibraryFolder, deleteLibraryItem, getLibrarySnapshot,
-  readLibraryFileBuffer, saveLibraryFile, updateLibraryItem,
+  createLibraryFolder,
+  deleteLibraryFolder,
+  deleteLibraryItem,
+  deleteUserConversation,
+  getLibrarySnapshot,
+  getUserSettings,
+  listUserConversations,
+  readLibraryFileBuffer,
+  saveLibraryFile,
+  saveUserSettings,
+  updateLibraryItem,
+  upsertUserConversation,
 } from './storage.ts';
-import {
-  deleteSupabaseConversation, getSupabaseUserSettings, listSupabaseConversations,
-  saveSupabaseConversation, saveSupabaseUserSettings,
-} from './supabaseData.ts';
 import {
   createGmailDraft,
   readDriveFileContent,
@@ -416,39 +422,64 @@ app.post('/api/voice/live-token', aiRateLimiter, (_req, res) => {
 
 // --- Persistent Account Routes (Signed-in Users Only, Strictly Blocked for Guests & Incognito) ---
 
-app.get('/api/settings', workspaceRateLimiter, requireAuthMiddleware, async (req: AuthedRequest, res) => {
-  try {
-    const u = req.verifiedUser!;
-    res.json({ settings: await getSupabaseUserSettings(u.uid, u.accessToken) });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load settings.' }); }
+app.get('/api/settings', workspaceRateLimiter, requireAuthMiddleware, (req: AuthedRequest, res) => {
+  const settings = getUserSettings(req.verifiedUser!.uid);
+  res.json({ settings });
 });
-app.put('/api/settings', workspaceRateLimiter, requireAuthMiddleware, async (req: AuthedRequest, res) => {
-  try {
-    const u = req.verifiedUser!;
+
+app.put(
+  '/api/settings',
+  workspaceRateLimiter,
+  requireAuthMiddleware,
+  (req: AuthedRequest, res) => {
     const patch = (req.body?.settings || req.body || {}) as Partial<UserSettings>;
-    res.json({ settings: await saveSupabaseUserSettings(u.uid, u.accessToken, patch) });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to save settings.' }); }
-});
-app.get('/api/conversations', workspaceRateLimiter, requireAuthMiddleware, async (req: AuthedRequest, res) => {
-  try {
-    const u = req.verifiedUser!;
-    res.json({ conversations: await listSupabaseConversations(u.uid, u.accessToken) });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to load conversations.' }); }
-});
-app.put('/api/conversations/:id', workspaceRateLimiter, requireAuthMiddleware, rejectIfIncognitoWrite, async (req: AuthedRequest, res) => {
-  try {
-    const u = req.verifiedUser!, conv = req.body?.conversation as Conversation | undefined;
-    if (!conv) { res.status(400).json({ error: 'Conversation payload required.' }); return; }
-    res.json({ conversation: await saveSupabaseConversation(u.uid, u.accessToken, { ...conv, id: req.params.id }) });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to save conversation.' }); }
-});
-app.delete('/api/conversations/:id', workspaceRateLimiter, requireAuthMiddleware, async (req: AuthedRequest, res) => {
-  try {
-    const u = req.verifiedUser!, ok = await deleteSupabaseConversation(u.uid, u.accessToken, req.params.id);
-    if (!ok) { res.status(404).json({ error: 'Conversation not found.' }); return; }
+    const settings = saveUserSettings(req.verifiedUser!.uid, patch);
+    res.json({ settings });
+  }
+);
+
+app.get(
+  '/api/conversations',
+  workspaceRateLimiter,
+  requireAuthMiddleware,
+  (req: AuthedRequest, res) => {
+    const conversations = listUserConversations(req.verifiedUser!.uid);
+    res.json({ conversations });
+  }
+);
+
+app.put(
+  '/api/conversations/:id',
+  workspaceRateLimiter,
+  requireAuthMiddleware,
+  rejectIfIncognitoWrite,
+  (req: AuthedRequest, res) => {
+    const conv = req.body?.conversation as Conversation | undefined;
+    if (!conv) {
+      res.status(400).json({ error: 'Conversation payload required.' });
+      return;
+    }
+    const saved = upsertUserConversation(req.verifiedUser!.uid, {
+      ...conv,
+      id: req.params.id,
+    });
+    res.json({ conversation: saved });
+  }
+);
+
+app.delete(
+  '/api/conversations/:id',
+  workspaceRateLimiter,
+  requireAuthMiddleware,
+  (req: AuthedRequest, res) => {
+    const ok = deleteUserConversation(req.verifiedUser!.uid, req.params.id);
+    if (!ok) {
+      res.status(404).json({ error: 'Conversation not found.' });
+      return;
+    }
     res.json({ deleted: true });
-  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : 'Unable to delete conversation.' }); }
-});
+  }
+);
 
 // --- Persistent Library Routes ---
 
