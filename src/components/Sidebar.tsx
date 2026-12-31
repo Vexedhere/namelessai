@@ -166,6 +166,14 @@ export function Sidebar({
         })}
       </nav>
 
+      <div className="px-3 pb-3">
+        <button type="button" onClick={() => { onSelectTab('settings'); onCloseMobile(); }} className="w-full flex items-center gap-3 rounded-2xl border border-sky-200/15 bg-gradient-to-r from-sky-300/[.08] to-indigo-300/[.07] px-3 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-sky-200/35">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-sky-200/20 bg-sky-200/[.08] text-sky-200">✦</span>
+          <span className="min-w-0"><span className="block text-xs font-semibold text-sky-50">Name your AI</span><span className="mt-0.5 block text-[10px] text-slate-400">Identity & personality</span></span>
+          <span className="ml-auto text-sky-200/80">↗</span>
+        </button>
+      </div>
+
       {/* Incognito Switch */}
       <div className="px-3 pb-3.5 shrink-0">
         <button
