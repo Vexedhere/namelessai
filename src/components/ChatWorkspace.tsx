@@ -451,7 +451,14 @@ export function ChatWorkspace({
         }
         if (extension === 'pdf') {
           const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-          const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+          // The browser build needs an explicit, version-matched worker URL.
+          // Without this PDF.js throws: "No GlobalWorkerOptions.workerSrc specified".
+          pdfjs.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.394/pdf.worker.min.mjs';
+          const pdf = await pdfjs.getDocument({
+            data: new Uint8Array(await file.arrayBuffer()),
+            isEvalSupported: false,
+          }).promise;
           const pages: string[] = [];
           try {
             const count = Math.min(pdf.numPages, 120);
@@ -484,7 +491,7 @@ export function ChatWorkspace({
         }
         onNotify('warning', 'Unsupported attachment format', '"' + file.name + '" is not supported. Attach PDF, Word, Excel, images, CSV, JSON, Markdown, or code/text files.');
       } catch (error) {
-        onNotify('error', 'Could not read file', '"' + file.name + '": ' + (error instanceof Error ? error.message : 'unknown error'));
+        onNotify('error', 'Could not read file', '"' + file.name + '": ' + (error instanceof Error ? error.message : 'unknown error') + ' Try refreshing NamelessAI and attaching the PDF again.');
       }
     }
     if (next.length > 0) {
@@ -929,7 +936,11 @@ export function ChatWorkspace({
                     )}
                     <div className="min-w-0 max-w-[160px]">
                       <p className="text-[11.5px] font-medium truncate">{att.name}</p>
-                      <p className="text-[10px] font-mono text-zinc-500">{formatBytes(att.size)}</p>
+                      <p className="text-[10px] font-mono text-zinc-500">
+                        {att.textPreview
+                          ? (att.textPreview.startsWith('[No selectable text') ? 'Scanned PDF · OCR needed' : att.textPreview.length.toLocaleString() + ' chars extracted')
+                          : att.mimeType.startsWith('image/') ? 'Image · optimized' : formatBytes(att.size)}
+                      </p>
                     </div>
                     <button
                       type="button"
