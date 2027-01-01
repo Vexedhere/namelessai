@@ -49,6 +49,7 @@ interface ChatWorkspaceProps {
   onConvertConversationToPdf: (conv: Conversation, customPrompt?: string) => void;
   onNavigate: (tab: WorkspaceTab) => void;
   onNotify: (type: 'info' | 'success' | 'warning' | 'error', title: string, description?: string) => void;
+  onUpdateSettings: (patch: Partial<UserSettings>) => void;
 }
 
 const WELCOME_QUOTES: Array<{ text: string; author: string }> = [
@@ -166,11 +167,16 @@ export function ChatWorkspace({
   onConvertConversationToPdf,
   onNavigate,
   onNotify,
+  onUpdateSettings,
 }: ChatWorkspaceProps) {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [draggingOver, setDraggingOver] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [nameAiOpen, setNameAiOpen] = useState(false);
+  const [draftAiName, setDraftAiName] = useState(settings.aiName);
+  const [draftAvatar, setDraftAvatar] = useState(settings.avatarStyle);
+  const [draftPersonality, setDraftPersonality] = useState(settings.personality);
 
   // Pick a fresh non-repeating quote on every page visit / refresh
   const quote = useMemo(() => pickFreshQuote(), []);
@@ -399,61 +405,103 @@ export function ChatWorkspace({
   const ingestFiles = async (files: File[]) => {
     if (files.length === 0) return;
     const next: ChatAttachment[] = [];
-
     for (const file of files.slice(0, 6)) {
       if (file.size > 10 * 1024 * 1024) {
-        onNotify('error', 'File too large', `"${file.name}" exceeds the 10 MB attachment limit.`);
+        onNotify('error', 'File too large', '"' + file.name + '" exceeds the 10 MB attachment limit.');
         continue;
       }
-
-      const id = `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const isTextLike =
-        file.type.startsWith('text/') ||
-        file.type === 'application/json' ||
-        file.type === 'application/xml' ||
-        TEXT_EXTENSIONS.test(file.name);
-
-      if (file.type.startsWith('image/') || file.type === 'application/pdf' || file.type.startsWith('audio/')) {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => reject(new Error('Failed to read file.'));
-          reader.readAsDataURL(file);
-        });
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-        next.push({
-          id,
-          name: file.name,
-          mimeType: file.type,
-          size: file.size,
-          base64,
-          dataUrl: file.type.startsWith('image/') ? dataUrl : undefined,
-        });
-      } else if (isTextLike) {
-        const text = await file.text();
-        next.push({
-          id,
-          name: file.name,
-          mimeType: file.type || 'text/plain',
-          size: file.size,
-          textPreview: text.slice(0, 36000),
-        });
-      } else {
-        onNotify(
-          'warning',
-          'Unsupported attachment format',
-          `"${file.name}" is not supported. Attach images, PDFs, audio, CSV, JSON, Markdown, or code/text files.`
-        );
+      const id = 'att_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const extension = file.name.toLowerCase().split('.').pop() || '';
+      const mimeType = file.type || (
+        extension === 'pdf' ? 'application/pdf' :
+        extension === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' :
+        extension === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' :
+        extension === 'xls' ? 'application/vnd.ms-excel' : 'application/octet-stream'
+      );
+      const isImage = file.type.startsWith('image/');
+      const isAudio = file.type.startsWith('audio/');
+      const isTextLike = file.type.startsWith('text/') || file.type === 'application/json' ||
+        file.type === 'application/xml' || TEXT_EXTENSIONS.test(file.name);
+      try {
+        if (isImage) {
+          const bitmap = await createImageBitmap(file);
+          const scale = Math.min(1, 900 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext('2d');
+          if (!context) throw new Error('Image processing is unavailable in this browser.');
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const blob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Could not compress image.')), 'image/jpeg', 0.58);
+          });
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Could not read compressed image.'));
+            reader.readAsDataURL(blob);
+          });
+          if (blob.size > 200 * 1024) throw new Error('Compressed image is still too large. Please use a smaller image.');
+          next.push({ id, name: file.name, mimeType: 'image/jpeg', size: blob.size, base64: dataUrl.split(',')[1], dataUrl });
+          continue;
+        }
+        if (isAudio) {
+          onNotify('warning', 'Use Voice transcription', '"' + file.name + '" should be transcribed in Voice before attaching its transcript to chat.');
+          continue;
+        }
+        if (isTextLike) {
+          const text = await file.text();
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: text.slice(0, 60000) });
+          continue;
+        }
+        if (extension === 'pdf') {
+          const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+          // The browser build needs an explicit, version-matched worker URL.
+          // Without this PDF.js throws: "No GlobalWorkerOptions.workerSrc specified".
+          pdfjs.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/5.4.394/pdf.worker.min.mjs';
+          const pdf = await pdfjs.getDocument({
+            data: new Uint8Array(await file.arrayBuffer()),
+          }).promise;
+          const pages: string[] = [];
+          try {
+            const count = Math.min(pdf.numPages, 120);
+            for (let pageNumber = 1; pageNumber <= count; pageNumber += 1) {
+              const page = await pdf.getPage(pageNumber);
+              const content = await page.getTextContent();
+              pages.push('[Page ' + pageNumber + ']\n' + content.items.map((item: any) => typeof item.str === 'string' ? item.str : '').filter(Boolean).join(' '));
+              page.cleanup();
+            }
+            if (pdf.numPages > count) pages.push('[Only the first ' + count + ' of ' + pdf.numPages + ' pages were extracted.]');
+          } finally { await pdf.destroy(); }
+          const extracted = pages.join('\n\n').trim();
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted || '[No selectable text found. This PDF may be scanned or image-only; OCR is required.]' });
+          continue;
+        }
+        if (extension === 'docx') {
+          const mammoth = await import('mammoth/mammoth.browser');
+          const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: result.value.slice(0, 60000) });
+          continue;
+        }
+        if (extension === 'xlsx' || extension === 'xls') {
+          const XLSX = await import('xlsx');
+          const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+          const extracted = workbook.SheetNames.slice(0, 30).map((sheetName) =>
+            '[Sheet: ' + sheetName + ']\n' + XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName], { blankrows: false })
+          ).join('\n\n');
+          next.push({ id, name: file.name, mimeType, size: file.size, textPreview: extracted.slice(0, 60000) });
+          continue;
+        }
+        onNotify('warning', 'Unsupported attachment format', '"' + file.name + '" is not supported. Attach PDF, Word, Excel, images, CSV, JSON, Markdown, or code/text files.');
+      } catch (error) {
+        onNotify('error', 'Could not read file', '"' + file.name + '": ' + (error instanceof Error ? error.message : 'unknown error') + ' Try refreshing NamelessAI and attaching the PDF again.');
       }
     }
-
     if (next.length > 0) {
       setAttachments((prev) => [...prev, ...next].slice(0, 6));
-      onNotify(
-        'success',
-        `${next.length} file${next.length === 1 ? '' : 's'} attached`,
-        'NamelessAI will inspect the attached content when you send.'
-      );
+      onNotify('success', next.length + ' file' + (next.length === 1 ? '' : 's') + ' attached', 'Documents are extracted on your device; only compact text and compressed images are sent to NamelessAI.');
     }
   };
 
@@ -520,7 +568,7 @@ export function ChatWorkspace({
   const firstName = user?.displayName?.trim().split(/\s+/)[0];
 
   return (
-    <div className="flex flex-col h-full min-h-0 relative">
+    <div className="liquid-chat-workspace flex flex-col h-full min-h-0 relative">
       {/* Incognito disclosure banner */}
       {incognito && (
         <div className="px-4 sm:px-6 py-2 bg-amber-500/12 border-b border-amber-500/25 flex items-center justify-between gap-4 shrink-0">
@@ -578,7 +626,8 @@ export function ChatWorkspace({
       )}
 
       {/* Upper Viewport: Welcome + Fresh Quote + Starter Cards OR Message Thread */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto px-4 sm:px-6">
         {!hasMessages ? (
           <div className="min-h-full max-w-3xl mx-auto py-8 sm:py-12 flex flex-col items-center justify-center text-center">
             {/* Sculpted Nameless Emblem */}
@@ -587,9 +636,11 @@ export function ChatWorkspace({
             </div>
 
             {/* Welcome Greeting */}
-            <h1 className="text-3xl sm:text-5xl font-display font-semibold tracking-tight text-zinc-950 dark:text-white text-balance">
-              {firstName ? `Welcome, ${firstName}` : 'Welcome'}
-            </h1>
+            <div className="storm-hero">
+              <p className="mb-4 text-[10px] font-semibold uppercase tracking-[.28em] text-sky-300/85">A quieter kind of intelligence</p>
+              <h1 className="text-3xl sm:text-5xl font-display font-semibold tracking-tight text-white text-balance"><span>Let the ideas</span><br /><span className="storm-hero-accent">find their light.</span></h1>
+              <p className="mt-5 text-sm sm:text-base text-slate-300/80">A thought, a question, a wild idea. Start anywhere.</p>
+            </div>
 
             {/* Fresh Quote on Every Visit / Refresh */}
             <figure className="mt-4 max-w-xl px-4">
@@ -605,6 +656,10 @@ export function ChatWorkspace({
               {settings.aiName} · {activeModelName} · {settings.personality} mode ·{' '}
               {incognito ? 'Incognito session' : user ? 'Workspace synced' : 'Guest workspace'}
             </p>
+            <button type="button" onClick={() => { setDraftAiName(settings.aiName); setDraftAvatar(settings.avatarStyle); setDraftPersonality(settings.personality); setNameAiOpen(true); }} className="name-ai-entry mt-6 inline-flex items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all hover:-translate-y-0.5">
+              <span className="name-ai-orb"><Sparkles className="h-5 w-5" /></span>
+              <span><span className="block text-xs font-semibold text-white">Name your AI</span><span className="mt-1 block text-[11px] text-slate-400">Give it an identity, avatar and personality</span></span><span className="ml-2 text-sky-200">↗</span>
+            </button>
 
             {/* Starter Cards positioned cleanly in the upper workspace above the bottom chatbox */}
             <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-3 text-left mt-8">
@@ -834,6 +889,72 @@ export function ChatWorkspace({
             <div ref={bottomRef} />
           </div>
         )}
+        </div>
+
+        {/* Desktop File Intelligence rail */}
+        <aside className="hidden xl:flex w-[286px] 2xl:w-[310px] shrink-0 flex-col gap-4 border-l border-zinc-200/70 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-[#0D0D12]/90 px-4 py-5 overflow-y-auto">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-violet-500/12 text-violet-500 flex items-center justify-center"><FileText className="w-4 h-4" /></span>
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">File Intelligence</h2>
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">Your documents, understood.</p>
+            </div>
+            <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500">{attachments.length}/6</span>
+          </div>
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={streaming || attachments.length >= 6} className="group rounded-2xl border border-dashed border-violet-500/35 bg-violet-500/[0.045] dark:bg-violet-500/[0.07] hover:bg-violet-500/[0.09] hover:border-violet-500/60 px-4 py-5 text-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+            <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/12 text-violet-500 group-hover:scale-105 transition-transform"><Upload className="w-5 h-5" /></span>
+            <span className="block text-xs font-semibold text-zinc-800 dark:text-zinc-100">Add files to analyse</span>
+            <span className="block mt-1.5 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">PDF, Word, Excel, images, code and data</span>
+          </button>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[10px] font-semibold tracking-[0.14em] text-zinc-500 dark:text-zinc-400">CURRENT FILES</h3>
+              {attachments.length > 0 && <button type="button" onClick={() => setAttachments([])} className="text-[10px] text-zinc-500 hover:text-red-400 transition-colors">Clear all</button>}
+            </div>
+            {attachments.length === 0 ? (
+              <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.025] px-3 py-4">
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">Files you attach appear here with their extraction status, ready to use in your conversation.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {attachments.map((att) => (
+                  <div key={att.id} className="flex items-center gap-2.5 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/80 dark:bg-white/[0.035] p-2.5 min-w-0">
+                    <span className="w-8 h-9 shrink-0 rounded-lg bg-violet-500/10 text-violet-500 flex items-center justify-center">
+                      {att.mimeType === 'application/pdf' ? <FileText className="w-4 h-4" /> : att.dataUrl ? <ImageIcon className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[11px] font-medium text-zinc-800 dark:text-zinc-200">{att.name}</span>
+                      <span className="block mt-0.5 text-[9.5px] text-zinc-500 dark:text-zinc-400">
+                        {att.textPreview
+                          ? att.textPreview.startsWith('[No selectable text') ? 'Scanned · OCR needed' : att.textPreview.length.toLocaleString() + ' chars extracted'
+                          : att.dataUrl ? 'Image optimised' : formatBytes(att.size)}
+                      </span>
+                    </span>
+                    <button type="button" onClick={() => setAttachments((prev) => prev.filter((item) => item.id !== att.id))} aria-label={'Remove ' + att.name} className="p-1 rounded-md text-zinc-400 hover:text-red-400 hover:bg-red-500/10 transition-colors"><X className="w-3.5 h-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="space-y-2 pt-1">
+            <h3 className="text-[10px] font-semibold tracking-[0.14em] text-zinc-500 dark:text-zinc-400">QUICK ACTIONS</h3>
+            {[
+              { title: 'Summarise files', detail: 'Get the key points and takeaways.', prompt: 'Summarise the attached files. Give me the key points, important details and actionable takeaways.' },
+              { title: 'Compare documents', detail: 'Find differences and overlapping facts.', prompt: 'Compare the attached files. Highlight differences, overlaps, contradictions and important changes.' },
+              { title: 'Ask your files', detail: 'Get answers grounded in attachments.', prompt: 'Analyse the attached files and answer my questions using evidence from the documents. Cite page or section references where possible.' },
+            ].map((action) => (
+              <button key={action.title} type="button" disabled={attachments.length === 0 || streaming} onClick={() => { setInput(action.prompt); textareaRef.current?.focus(); }} className="w-full flex items-start gap-3 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-white/75 dark:bg-white/[0.025] hover:border-violet-500/35 hover:bg-violet-500/[0.045] px-3 py-3 text-left transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                <Sparkles className="w-4 h-4 mt-0.5 text-violet-500 shrink-0" />
+                <span className="min-w-0"><span className="block text-[11px] font-semibold text-zinc-800 dark:text-zinc-200">{action.title}</span><span className="block mt-1 text-[10px] leading-relaxed text-zinc-500 dark:text-zinc-400">{action.detail}</span></span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-auto rounded-xl border border-zinc-200/70 dark:border-white/[0.06] bg-white/60 dark:bg-white/[0.02] px-3 py-2.5">
+            <p className="text-[9.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">Up to 6 files · 10 MB each. Documents are extracted locally where supported before compact context is sent.</p>
+          </div>
+        </aside>
       </div>
 
       {/* Bottom-Anchored Edge-Glowing Squircle Chatbox */}
@@ -893,7 +1014,11 @@ export function ChatWorkspace({
                     )}
                     <div className="min-w-0 max-w-[160px]">
                       <p className="text-[11.5px] font-medium truncate">{att.name}</p>
-                      <p className="text-[10px] font-mono text-zinc-500">{formatBytes(att.size)}</p>
+                      <p className="text-[10px] font-mono text-zinc-500">
+                        {att.textPreview
+                          ? (att.textPreview.startsWith('[No selectable text') ? 'Scanned PDF · OCR needed' : att.textPreview.length.toLocaleString() + ' chars extracted')
+                          : att.mimeType.startsWith('image/') ? 'Image · optimized' : formatBytes(att.size)}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -969,7 +1094,7 @@ export function ChatWorkspace({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".pdf,.txt,.md,.csv,.json,.ts,.tsx,.js,.py,.html,.css,.sql,.xml,.yaml,.yml,.log,image/*,audio/*"
+                  accept=".pdf,.docx,.xlsx,.xls,.txt,.md,.csv,.json,.ts,.tsx,.js,.py,.html,.css,.sql,.xml,.yaml,.yml,.log,image/*,audio/*"
                   onChange={handleFileSelect}
                   className="hidden"
                 />
@@ -978,7 +1103,7 @@ export function ChatWorkspace({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={streaming}
-                  title="Attach images, PDFs, code, CSV, JSON, or audio (drag & drop or paste supported)"
+                  title="Attach PDF, Word, Excel, images, code, CSV, JSON, or audio (drag & drop or paste supported)"
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-200/70 dark:hover:bg-white/[0.07] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
                 >
                   <Paperclip className="w-3.5 h-3.5" />
@@ -1079,6 +1204,17 @@ export function ChatWorkspace({
           </form>
         </div>
       </div>
+      {nameAiOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020711]/80 p-4 backdrop-blur-xl" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setNameAiOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="name-ai-title" className="name-ai-dialog w-full max-w-lg rounded-[30px] p-6">
+            <div className="flex items-start justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[.24em] text-sky-300">Make it yours</p><h2 id="name-ai-title" className="mt-2 text-2xl font-semibold tracking-tight text-white">Name your AI</h2><p className="mt-1 text-sm text-slate-400">Give your assistant an identity that feels like yours.</p></div><button type="button" onClick={() => setNameAiOpen(false)} aria-label="Close" className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white"><X className="h-4 w-4" /></button></div>
+            <label className="mt-6 block text-xs font-medium text-slate-300">Assistant name<input autoFocus maxLength={60} value={draftAiName} onChange={(event) => setDraftAiName(event.target.value)} placeholder="e.g. Jarvis, Nova, Atlas" className="mt-2 w-full rounded-2xl border border-sky-100/15 bg-black/25 px-4 py-3 text-sm text-white outline-none focus:border-sky-300/60" /></label>
+            <div className="mt-5"><p className="text-xs font-medium text-slate-300">Choose its aura</p><div className="mt-3 flex flex-wrap gap-2">{(['obsidian','violet','graphite','emerald','amber'] as const).map((avatar) => <button key={avatar} type="button" onClick={() => setDraftAvatar(avatar)} aria-pressed={draftAvatar === avatar} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs capitalize transition ${draftAvatar === avatar ? 'border-sky-300/50 bg-sky-300/10 text-white' : 'border-white/10 bg-white/[.03] text-slate-400 hover:border-white/20'}`}><AiAvatar style={avatar} size="sm" />{avatar}</button>)}</div></div>
+            <label className="mt-5 block text-xs font-medium text-slate-300">Personality<select value={draftPersonality} onChange={(event) => setDraftPersonality(event.target.value as UserSettings['personality'])} className="mt-2 w-full rounded-2xl border border-sky-100/15 bg-[#0b1728] px-4 py-3 text-sm text-white outline-none focus:border-sky-300/60"><option value="concise">Concise — clear and direct</option><option value="creative">Creative — imaginative and expressive</option><option value="socratic">Socratic — asks thoughtful questions</option><option value="hype">Hype — energetic and encouraging</option></select></label>
+            <button type="button" onClick={() => { onUpdateSettings({ aiName: draftAiName.trim() || 'NamelessAI', avatarStyle: draftAvatar, personality: draftPersonality }); setNameAiOpen(false); onNotify('success','AI identity updated','Your assistant will use this name and personality in future chats.'); }} className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-300 to-indigo-300 px-4 py-3 text-sm font-semibold text-[#07111e] shadow-[0_12px_40px_-18px_rgba(105,211,240,.75)] transition hover:brightness-110"><Sparkles className="h-4 w-4" />Save identity</button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

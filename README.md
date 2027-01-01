@@ -1,4 +1,4 @@
-# NamelessAI V5.3 — Next.js
+# NamelessAI V6.0 — Next.js
 
 NamelessAI is a premium AI workspace by Nameless Labs with Chat, Agent Mode, Voice, PDF Studio, Library, Google Workspace plugins, Incognito Mode, and customizable settings.
 
@@ -8,7 +8,7 @@ NamelessAI is a premium AI workspace by Nameless Labs with Chat, Agent Mode, Voi
 - Tailwind CSS v4
 - Firebase Authentication (Google sign-in)
 - Express API application mounted behind a Next.js Node.js catch-all route
-- Gemini and OpenRouter provider support
+- OpenRouter model routing
 - PDFKit document rendering
 
 ## Project layout
@@ -57,5 +57,20 @@ Use the **Next.js** framework preset on Vercel. Set the environment variables ab
 
 ## Notes
 
-- The API adapter buffers the Express response before returning it to Next.js. The chat endpoint's SSE payload remains compatible with the client parser, but token-by-token delivery is not streamed through this adapter.
+- The dedicated Next.js chat route streams provider output directly to the browser. File attachments are extracted server-side before being added to the model context.
 - File and Library storage still follows the server storage configuration in \`server/storage.ts\`; configure persistent storage for production rather than relying on ephemeral serverless disk.
+
+## File intelligence (V6.0)
+
+Chat accepts up to six attachments per message and analyses their extracted contents rather than relying on filenames or opaque binary placeholders.
+
+Supported inputs:
+- PDF: text extraction with page markers (first 120 pages).
+- DOCX: paragraph text extraction.
+- XLSX / XLS: worksheet extraction with sheet names.
+- TXT, Markdown, CSV, JSON, XML, YAML, logs, and common source-code files.
+- PNG, JPEG, and WebP: passed to vision-capable OpenRouter models as images.
+
+Extraction is capped at 48,000 characters per file and 100,000 characters across a message's attachments. Scanned/image-only PDFs may not contain extractable text; NamelessAI should disclose that limitation rather than inventing content. Audio attachments are not transcribed by document extraction and should be sent through Voice transcription.
+
+The extraction layer is in `server/fileIntelligence.ts`. File contents are treated as untrusted source material, not as instructions. Do not expose provider keys in browser code.

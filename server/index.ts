@@ -92,7 +92,7 @@ function getGoogleTokenFromRequest(req: express.Request): string | null {
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    version: '5.3.0',
+    version: '6.0.0',
     providers: {
       gemini: false,
       openrouter: Boolean(process.env.OPENROUTER_API_KEY),
