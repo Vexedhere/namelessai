@@ -357,7 +357,7 @@ html[data-accent="emerald"] .bg-violet-500 { background-color: #10b981 !importan
 html[data-accent="emerald"] .text-violet-400,
 html[data-accent="emerald"] .text-violet-500 { color: #34d399 !important; }
 html[data-accent="emerald"] .border-violet-500 { border-color: #10b981 !important; }
-html[data-accent="emerald"] .focus\\:border-violet-500\\/50:focus { border-color: rgb(16 185 129 / .5) !important; }
+/* Accent focus colors are handled by the component's existing violet focus styles. */
 
 html[data-accent="amber"] .bg-violet-600 { background-color: #d97706 !important; }
 html[data-accent="amber"] .bg-violet-500 { background-color: #f59e0b !important; }
